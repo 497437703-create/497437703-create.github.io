@@ -60,7 +60,11 @@ import com.aihuiji.meeting.ui.meeting.RawPointer
 import com.aihuiji.meeting.ui.meeting.rawDrag
 import com.aihuiji.meeting.ui.meeting.rememberLiveUiModel
 import com.aihuiji.meeting.ui.theme.AiHuijiTheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -68,9 +72,11 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The caption bar: a resizable panel docked to the bottom of the display, drawn over whatever app is
- * in front (the conference app for video meetings). Minimising animates the same window down to a
- * small pulsing app icon. The window is not focusable, so every touch outside it reaches the app below.
+ * Two independent floating windows, each with its own geometry, drag, resize, minimise state and saved place:
+ *  - the start window (before a meeting): the start control, language / font, records and settings;
+ *  - the caption window (during a meeting): live captions only, docked to the bottom.
+ * They are separate [WindowManager] views, so moving, resizing or minimising one never touches the other.
+ * Neither window takes focus, so every touch outside them reaches the app below.
  */
 class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
     private val savedState = SavedStateRegistryController.create(this)
@@ -80,22 +86,39 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
     private val controller get() = container.meetingController
     private val settingsStore get() = container.settings
 
-    private var barView: OverlayRoot? = null
     private var dialogView: OverlayRoot? = null
-    private lateinit var params: WindowManager.LayoutParams
-
     private var dialog by mutableStateOf<LiveOverlay?>(null)
     private var micDismissed by mutableStateOf<MicStatus?>(null)
 
     private var screenW = 0
     private var screenH = 0
     private var density = 1f
-    private val barRect = Rect()
-    private val iconRect = Rect()
-    private var iconPlaced = false
-    private var minimized = false
-    private var gestureStart = Rect()
-    private var animator: ValueAnimator? = null
+    private var started = false
+    private val startMinimized = MutableStateFlow(false)
+
+    private val startPanel by lazy {
+        Panel(
+            kind = PanelKind.START,
+            savedBounds = { settingsStore.value.startBar },
+            saveBounds = { b -> settingsStore.update { it.copy(startBar = b) } },
+            savedIcon = { settingsStore.value.startIcon },
+            saveIcon = { p -> settingsStore.update { it.copy(startIcon = p) } },
+            minimized = startMinimized,
+            content = { chrome -> StartRoot(chrome) },
+        )
+    }
+
+    private val captionPanel by lazy {
+        Panel(
+            kind = PanelKind.CAPTION,
+            savedBounds = { settingsStore.value.captionBar },
+            saveBounds = { b -> settingsStore.update { it.copy(captionBar = b) } },
+            savedIcon = { settingsStore.value.captionIcon },
+            saveIcon = { p -> settingsStore.update { it.copy(captionIcon = p) } },
+            minimized = controller.barMinimized,
+            content = { chrome -> CaptionRoot(chrome) },
+        )
+    }
 
     override fun onCreate() {
         savedState.performRestore(null)
@@ -109,7 +132,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             return START_NOT_STICKY
         }
         startInForeground()
-        if (barView == null) attach() else controller.setBarMinimized(false)
+        if (!started) begin() else expandVisible()
         return START_NOT_STICKY
     }
 
@@ -124,42 +147,39 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         }
     }
 
-    // ---------------------------------------------------------------- window
+    private fun expandVisible() {
+        if (controller.live.value != null) controller.setBarMinimized(false) else startMinimized.value = false
+    }
 
-    private fun attach() {
+    // ---------------------------------------------------------------- windows
+
+    private fun begin() {
+        started = true
         density = resources.displayMetrics.density
         val bounds = wm.currentWindowMetrics.bounds
         screenW = bounds.width()
         screenH = bounds.height()
 
-        restoreRects()
-        minimized = controller.barMinimized.value
-        val start = if (minimized) iconRect else barRect
-        params = WindowManager.LayoutParams(
-            start.width(),
-            start.height(),
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = start.left
-            y = start.top
-        }
-        val view = composeView { BarRoot() }
-        wm.addView(view, params)
-        barView = view
-
         lifecycleScope.launch {
-            controller.barMinimized.collect { applyMinimized(it) }
+            controller.live.map { it != null }.distinctUntilChanged().collect { active ->
+                when (PanelLayout.visible(active)) {
+                    PanelKind.CAPTION -> {
+                        startPanel.detach()
+                        startMinimized.value = false
+                        captionPanel.attach()
+                    }
+                    PanelKind.START -> {
+                        captionPanel.detach()
+                        startPanel.attach()
+                    }
+                }
+            }
         }
         lifecycleScope.launch {
             controller.barSuppressed.collect { hidden ->
                 val v = if (hidden) View.GONE else View.VISIBLE
-                barView?.visibility = v
+                startPanel.setVisibility(v)
+                captionPanel.setVisibility(v)
                 dialogView?.visibility = v
             }
         }
@@ -197,159 +217,197 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         }
     }
 
-    // ---------------------------------------------------------------- geometry
+    /** One floating window: its view, geometry, drag / resize gestures and the bar-to-icon animation. */
+    private inner class Panel(
+        private val kind: PanelKind,
+        private val savedBounds: () -> BarBounds,
+        private val saveBounds: (BarBounds) -> Unit,
+        private val savedIcon: () -> IconPos,
+        private val saveIcon: (IconPos) -> Unit,
+        private val minimized: StateFlow<Boolean>,
+        private val content: @Composable (BarChrome) -> Unit,
+    ) {
+        private val spec = PanelLayout.spec(kind)
+        private var view: OverlayRoot? = null
+        private var params: WindowManager.LayoutParams? = null
+        private var job: Job? = null
+        private val barRect = Rect()
+        private val iconRect = Rect()
+        private var iconPlaced = false
+        private var isMini = false
+        private var gestureStart = Rect()
+        private var animator: ValueAnimator? = null
 
-    private fun restoreRects() {
-        val saved = settingsStore.value.captionBar
-        val minW = (MIN_W_DP * density).toInt()
-        val minH = (MIN_H_DP * density).toInt()
-        val maxW = screenW
-        val maxH = (screenH * MAX_H_FRACTION).toInt()
-        val w: Int
-        val h: Int
-        val x: Int
-        val y: Int
-        if (saved.isSet) {
-            w = saved.w.coerceIn(minW, maxW)
-            h = saved.h.coerceIn(minH, maxH)
-            x = saved.x.coerceIn(0, max(0, screenW - w))
-            y = saved.y.coerceIn(0, max(0, screenH - h))
-        } else {
-            w = min((DEFAULT_W_DP * density).toInt(), (screenW * 0.9f).toInt())
-            h = min((DEFAULT_H_DP * density).toInt(), (screenH * 0.42f).toInt())
-            x = (screenW - w) / 2
-            y = screenH - h
-        }
-        barRect.set(x, y, x + w, y + h)
-
-        val size = (MinimizedIconSize.value * density).toInt()
-        val pos = settingsStore.value.captionIcon
-        iconPlaced = pos.isSet
-        val ix = if (pos.isSet) pos.x else barRect.right - size - (BAR_RING_DP * density).toInt()
-        val iy = if (pos.isSet) pos.y else barRect.bottom - size
-        iconRect.set(
-            ix.coerceIn(0, max(0, screenW - size)),
-            iy.coerceIn(0, max(0, screenH - size)),
-            ix.coerceIn(0, max(0, screenW - size)) + size,
-            iy.coerceIn(0, max(0, screenH - size)) + size,
+        val chrome = BarChrome(
+            edges = EDGE_ALL,
+            move = { onTap ->
+                Modifier.rawDrag(
+                    onStart = ::beginGesture,
+                    onDrag = ::dragMove,
+                    onEnd = { moved -> if (moved) endGesture() else onTap?.invoke() },
+                )
+            },
+            resize = { mask ->
+                Modifier.rawDrag(
+                    slopPx = 0f,
+                    onStart = ::beginGesture,
+                    onDrag = { dx, dy -> dragResize(mask, dx, dy) },
+                    onEnd = { endGesture() },
+                )
+            },
         )
-    }
 
-    private fun currentRect() = Rect(params.x, params.y, params.x + params.width, params.y + params.height)
+        fun attach() {
+            if (view != null) return
+            restoreRects()
+            isMini = minimized.value
+            val start = if (isMini) iconRect else barRect
+            val lp = WindowManager.LayoutParams(
+                start.width(),
+                start.height(),
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = start.left
+                y = start.top
+            }
+            val v = composeView { content(chrome) }
+            if (controller.barSuppressed.value) v.visibility = View.GONE
+            wm.addView(v, lp)
+            view = v
+            params = lp
+            job = lifecycleScope.launch { minimized.collect { applyMinimized(it) } }
+        }
 
-    private fun applyRect(rect: Rect) {
-        val view = barView ?: return
-        params.x = rect.left
-        params.y = rect.top
-        params.width = rect.width()
-        params.height = rect.height()
-        runCatching { wm.updateViewLayout(view, params) }
-    }
+        fun detach() {
+            job?.cancel()
+            job = null
+            animator?.cancel()
+            view?.let { runCatching { wm.removeView(it) } }
+            view = null
+            params = null
+        }
 
-    private fun applyMinimized(target: Boolean) {
-        if (target == minimized || barView == null) return
-        minimized = target
-        val from = currentRect()
-        if (target) {
-            barRect.set(from)
-            if (!iconPlaced) {
-                val size = iconRect.width()
-                val pad = (BAR_RING_DP * density).toInt()
-                val x = (from.right - size - pad).coerceIn(0, max(0, screenW - size))
-                val y = (from.bottom - size).coerceIn(0, max(0, screenH - size))
-                iconRect.set(x, y, x + size, y + size)
+        fun setVisibility(v: Int) {
+            view?.visibility = v
+        }
+
+        fun setKeyboard(on: Boolean) {
+            val v = view ?: return
+            val p = params ?: return
+            val flag = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            val next = if (on) p.flags and flag.inv() else p.flags or flag
+            if (next == p.flags) return
+            p.flags = next
+            runCatching { wm.updateViewLayout(v, p) }
+        }
+
+        private fun restoreRects() {
+            val r = PanelLayout.initialRect(spec, savedBounds(), screenW, screenH, density)
+            barRect.set(r.left, r.top, r.right, r.bottom)
+            val size = (MinimizedIconSize.value * density).toInt()
+            val pos = savedIcon()
+            iconPlaced = pos.isSet
+            val ix = (if (pos.isSet) pos.x else barRect.right - size - (BAR_RING_DP * density).toInt()).coerceIn(0, max(0, screenW - size))
+            val iy = (if (pos.isSet) pos.y else barRect.bottom - size).coerceIn(0, max(0, screenH - size))
+            iconRect.set(ix, iy, ix + size, iy + size)
+        }
+
+        private fun currentRect(): Rect {
+            val p = params ?: return Rect(barRect)
+            return Rect(p.x, p.y, p.x + p.width, p.y + p.height)
+        }
+
+        private fun applyRect(rect: Rect) {
+            val v = view ?: return
+            val p = params ?: return
+            p.x = rect.left
+            p.y = rect.top
+            p.width = rect.width()
+            p.height = rect.height()
+            runCatching { wm.updateViewLayout(v, p) }
+        }
+
+        private fun applyMinimized(target: Boolean) {
+            if (target == isMini || view == null) return
+            isMini = target
+            val from = currentRect()
+            if (target) {
+                barRect.set(from)
+                if (!iconPlaced) {
+                    val size = iconRect.width()
+                    val pad = (BAR_RING_DP * density).toInt()
+                    val x = (from.right - size - pad).coerceIn(0, max(0, screenW - size))
+                    val y = (from.bottom - size).coerceIn(0, max(0, screenH - size))
+                    iconRect.set(x, y, x + size, y + size)
+                }
+            }
+            animateTo(from, if (target) iconRect else barRect)
+        }
+
+        private fun animateTo(from: Rect, to: Rect) {
+            animator?.cancel()
+            val end = Rect(to)
+            animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 260
+                interpolator = DecelerateInterpolator(1.6f)
+                addUpdateListener {
+                    val f = it.animatedValue as Float
+                    fun lerp(a: Int, b: Int) = (a + (b - a) * f).roundToInt()
+                    applyRect(Rect(lerp(from.left, end.left), lerp(from.top, end.top), lerp(from.right, end.right), lerp(from.bottom, end.bottom)))
+                }
+                start()
             }
         }
-        animateTo(from, if (target) iconRect else barRect)
-    }
 
-    private fun animateTo(from: Rect, to: Rect) {
-        animator?.cancel()
-        val end = Rect(to)
-        animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 260
-            interpolator = DecelerateInterpolator(1.6f)
-            addUpdateListener {
-                val f = it.animatedValue as Float
-                fun lerp(a: Int, b: Int) = (a + (b - a) * f).roundToInt()
-                applyRect(Rect(lerp(from.left, end.left), lerp(from.top, end.top), lerp(from.right, end.right), lerp(from.bottom, end.bottom)))
+        private fun beginGesture() {
+            animator?.cancel()
+            gestureStart = currentRect()
+        }
+
+        private fun dragMove(dx: Float, dy: Float) {
+            val s = gestureStart
+            val x = (s.left + dx).roundToInt().coerceIn(0, max(0, screenW - s.width()))
+            val y = (s.top + dy).roundToInt().coerceIn(0, max(0, screenH - s.height()))
+            applyRect(Rect(x, y, x + s.width(), y + s.height()))
+        }
+
+        private fun dragResize(mask: Int, dx: Float, dy: Float) {
+            val s = gestureStart
+            val minW = (spec.minWDp * density).toInt()
+            val minH = (spec.minHDp * density).toInt()
+            val maxW = screenW
+            val maxH = (screenH * spec.maxHFraction).toInt()
+            var l = s.left
+            var t = s.top
+            var r = s.right
+            var b = s.bottom
+            if (mask and EDGE_L != 0) l = (s.left + dx).roundToInt().coerceIn(max(0, r - maxW), r - minW)
+            if (mask and EDGE_R != 0) r = (s.right + dx).roundToInt().coerceIn(l + minW, min(screenW, l + maxW))
+            if (mask and EDGE_T != 0) t = (s.top + dy).roundToInt().coerceIn(max(0, b - maxH), b - minH)
+            if (mask and EDGE_B != 0) b = (s.bottom + dy).roundToInt().coerceIn(t + minH, min(screenH, t + maxH))
+            applyRect(Rect(l, t, r, b))
+        }
+
+        private fun endGesture() {
+            val rect = currentRect()
+            if (isMini) {
+                iconRect.set(rect)
+                iconPlaced = true
+                saveIcon(IconPos(rect.left, rect.top))
+            } else {
+                barRect.set(rect)
+                saveBounds(BarBounds(rect.left, rect.top, rect.width(), rect.height()))
             }
-            start()
         }
-    }
-
-    private fun beginGesture() {
-        animator?.cancel()
-        gestureStart = currentRect()
-    }
-
-    private fun dragMove(dx: Float, dy: Float) {
-        val s = gestureStart
-        val x = (s.left + dx).roundToInt().coerceIn(0, max(0, screenW - s.width()))
-        val y = (s.top + dy).roundToInt().coerceIn(0, max(0, screenH - s.height()))
-        applyRect(Rect(x, y, x + s.width(), y + s.height()))
-    }
-
-    private fun dragResize(mask: Int, dx: Float, dy: Float) {
-        val s = gestureStart
-        val minW = (MIN_W_DP * density).toInt()
-        val minH = (MIN_H_DP * density).toInt()
-        val maxW = screenW
-        val maxH = (screenH * MAX_H_FRACTION).toInt()
-        var l = s.left
-        var t = s.top
-        var r = s.right
-        var b = s.bottom
-        if (mask and EDGE_L != 0) l = (s.left + dx).roundToInt().coerceIn(max(0, r - maxW), r - minW)
-        if (mask and EDGE_R != 0) r = (s.right + dx).roundToInt().coerceIn(l + minW, min(screenW, l + maxW))
-        if (mask and EDGE_T != 0) t = (s.top + dy).roundToInt().coerceIn(max(0, b - maxH), b - minH)
-        if (mask and EDGE_B != 0) b = (s.bottom + dy).roundToInt().coerceIn(t + minH, min(screenH, t + maxH))
-        applyRect(Rect(l, t, r, b))
-    }
-
-    private fun endGesture() {
-        val rect = currentRect()
-        if (minimized) {
-            iconRect.set(rect)
-            iconPlaced = true
-            settingsStore.update { it.copy(captionIcon = IconPos(rect.left, rect.top)) }
-        } else {
-            barRect.set(rect)
-            settingsStore.update { it.copy(captionBar = BarBounds(rect.left, rect.top, rect.width(), rect.height())) }
-        }
-    }
-
-    private fun setKeyboard(on: Boolean) {
-        val view = barView ?: return
-        val flag = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        val next = if (on) params.flags and flag.inv() else params.flags or flag
-        if (next == params.flags) return
-        params.flags = next
-        runCatching { wm.updateViewLayout(view, params) }
     }
 
     // ---------------------------------------------------------------- content
-
-    private val chrome = BarChrome(
-        edges = EDGE_ALL,
-        move = { onTap ->
-            Modifier.rawDrag(
-                onStart = ::beginGesture,
-                onDrag = ::dragMove,
-                onEnd = { moved ->
-                    if (moved) endGesture() else onTap?.invoke()
-                },
-            )
-        },
-        resize = { mask ->
-            Modifier.rawDrag(
-                slopPx = 0f,
-                onStart = ::beginGesture,
-                onDrag = { dx, dy -> dragResize(mask, dx, dy) },
-                onEnd = { endGesture() },
-            )
-        },
-    )
 
     private val idleActions by lazy {
         IdleActions(
@@ -358,7 +416,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             openSettings = { MainActivity.open(this, MainActivity.ROUTE_SETTINGS) },
             openMinutes = { MainActivity.open(this, MainActivity.ROUTE_SUMMARY, it) },
             takeAway = { TakeawayActivity.open(this, it) },
-            minimize = { controller.setBarMinimized(true) },
+            minimize = { startMinimized.value = true },
             close = { stopSelf() },
         )
     }
@@ -370,19 +428,27 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             openShare = { dialog = LiveOverlay.Share },
             openEnd = { dialog = LiveOverlay.End },
             segmentMenu = { dialog = LiveOverlay.SegmentMenu(it) },
-            wantKeyboard = ::setKeyboard,
+            wantKeyboard = { captionPanel.setKeyboard(it) },
         )
     }
 
     @Composable
-    private fun BarRoot() {
+    private fun StartRoot(chrome: BarChrome) {
+        val mini by startMinimized.collectAsStateWithLifecycle()
+        Crossfade(targetState = mini, animationSpec = tween(220), label = "start") { isMini ->
+            if (isMini) MinimizedIcon(null, chrome, onExpand = { startMinimized.value = false })
+            else IdleBarContent(idleActions, chrome)
+        }
+    }
+
+    @Composable
+    private fun CaptionRoot(chrome: BarChrome) {
         val model = rememberLiveUiModel()
         val mini by controller.barMinimized.collectAsStateWithLifecycle()
-        Crossfade(targetState = mini, animationSpec = tween(220), label = "bar") { isMini ->
+        Crossfade(targetState = mini, animationSpec = tween(220), label = "captions") { isMini ->
             when {
                 isMini -> MinimizedIcon(model, chrome, onExpand = { controller.setBarMinimized(false) })
                 model != null -> CaptionBarContent(model, actions, chrome)
-                else -> IdleBarContent(idleActions, chrome)
             }
         }
     }
@@ -398,22 +464,16 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
     }
 
     override fun onDestroy() {
-        animator?.cancel()
         dialogView?.let { runCatching { wm.removeView(it) } }
-        barView?.let { runCatching { wm.removeView(it) } }
         dialogView = null
-        barView = null
+        startPanel.detach()
+        captionPanel.detach()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 
     companion object {
-        private const val MIN_W_DP = 900
-        private const val MIN_H_DP = 260
-        private const val DEFAULT_W_DP = 1660
-        private const val DEFAULT_H_DP = 360
         private const val NOTIFICATION_ID = 1002
-        private const val MAX_H_FRACTION = 0.85f
         private const val BAR_RING_DP = 24
 
         fun show(context: Context) {

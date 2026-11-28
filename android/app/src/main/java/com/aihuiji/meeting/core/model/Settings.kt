@@ -134,6 +134,9 @@ data class AppSettings(
     val remoteAudio: Boolean = false,
     val captionBar: BarBounds = BarBounds(),
     val captionIcon: IconPos = IconPos(),
+    /** The start window is separate from the caption window and remembers its own place and size. */
+    val startBar: BarBounds = BarBounds(),
+    val startIcon: IconPos = IconPos(),
 ) {
     val activeProfile: ServerProfile get() = profiles.firstOrNull { it.id == activeProfileId } ?: profiles.first()
     fun profile(kind: ProfileKind): ServerProfile? = profiles.firstOrNull { it.kind == kind }

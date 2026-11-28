@@ -37,7 +37,7 @@ speakers and minutes. No server is needed for a walkthrough.
 
 | Area | Where |
 |---|---|
-| Launch goes straight to the floating window (idle state with one start button + 视频会议 switch); invisible entry activity handles overlay/mic/capture system prompts | `LauncherActivity.kt`, `ui/meeting/IdleBar.kt`, `service/CaptionBarService.kt` |
+| Launch goes straight to the floating start window (one start button + 视频会议 switch, language, font, records, settings); invisible entry activity handles overlay/mic/capture system prompts. The start window and the live caption window are two independent overlay windows (own position, size, minimise state; only one is on screen at a time) | `LauncherActivity.kt`, `ui/meeting/IdleBar.kt`, `service/CaptionBarService.kt`, `service/PanelLayout.kt` |
 | Caption bar: docked at the bottom of the display (default 1660x400 dp), resizable from every edge/corner, bounds remembered; toolbar with pause / mark / notes / language / font / hide-original / more / minimize / end | `service/CaptionBarService.kt`, `ui/meeting/CaptionBar.kt` |
 | Minimize collapses the bar into an animated floating icon (brand logo, level-reactive ticks, timer); tap to restore | `ui/meeting/MinimizedIcon.kt` |
 | Video meeting: the conferencing app opens full screen and the caption bar floats above it (the floating window is the primary UI and needs the "display over other apps" permission) | `vc/VcLauncher.kt`, `service/CaptionBarService.kt` |
