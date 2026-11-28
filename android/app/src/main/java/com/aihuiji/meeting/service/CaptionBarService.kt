@@ -94,15 +94,16 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
     private var screenH = 0
     private var density = 1f
     private var started = false
+    private var meetingSeen = false
     private val startMinimized = MutableStateFlow(false)
 
     private val startPanel by lazy {
         Panel(
             kind = PanelKind.START,
-            savedBounds = { settingsStore.value.startBar },
-            saveBounds = { b -> settingsStore.update { it.copy(startBar = b) } },
-            savedIcon = { settingsStore.value.startIcon },
-            saveIcon = { p -> settingsStore.update { it.copy(startIcon = p) } },
+            savedBounds = { settingsStore.value.startDock },
+            saveBounds = { b -> settingsStore.update { it.copy(startDock = b) } },
+            savedIcon = { settingsStore.value.startDockIcon },
+            saveIcon = { p -> settingsStore.update { it.copy(startDockIcon = p) } },
             minimized = startMinimized,
             content = { chrome -> StartRoot(chrome) },
         )
@@ -164,12 +165,18 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             controller.live.map { it != null }.distinctUntilChanged().collect { active ->
                 when (PanelLayout.visible(active)) {
                     PanelKind.CAPTION -> {
+                        meetingSeen = true
                         startPanel.detach()
                         startMinimized.value = false
                         captionPanel.attach()
                     }
                     PanelKind.START -> {
                         captionPanel.detach()
+                        if (meetingSeen) {
+                            // The start window always comes back to its bottom default once a meeting has ended.
+                            settingsStore.update { it.copy(startDock = BarBounds(), startDockIcon = IconPos()) }
+                            meetingSeen = false
+                        }
                         startPanel.attach()
                     }
                 }

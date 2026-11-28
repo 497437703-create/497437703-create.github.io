@@ -213,24 +213,18 @@ private fun IdleBody(
     onTakeAway: (String) -> Unit,
     onRecords: () -> Unit,
 ) {
+    val tokens = LocalContext.current.container.tokens
+    val profile = settings.activeProfile
+    val ready = remember(profile) { profile.isReady { slot -> tokens.has(slot.key(profile.id)) } }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 32.dp), contentAlignment = Alignment.Center) {
         val room = maxHeight
-        val heroHeight = when {
-            generation != null -> if (room >= 220.dp) 104.dp else 88.dp
-            room >= 250.dp -> 128.dp
-            room >= 190.dp -> 104.dp
-            else -> 88.dp
-        }
-        val heroWidth = minOf(heroHeight * 5, maxWidth)
+        val heroHeight = (room * 0.4f).coerceIn(60.dp, 84.dp).let { if (generation != null) minOf(it, maxOf(48.dp, room - 90.dp)) else it }
+        val heroWidth = minOf(heroHeight * 4.4f, maxWidth)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            HeroStartButton(stringResource(R.string.start_meeting), onStart, heroWidth, heroHeight)
+            HeroStartButton(stringResource(R.string.start_meeting), onStart, heroWidth, heroHeight, ready)
             if (generation == null) {
-                if (room >= 190.dp) {
-                    Spacer(Modifier.height(20.dp))
-                    IdleStatusLine(settings)
-                }
                 if (room >= 250.dp) {
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(14.dp))
                     Text(
                         stringResource(if (settings.remoteAudio) R.string.idle_video_on else R.string.idle_hint),
                         style = Type.Caption,
@@ -240,7 +234,7 @@ private fun IdleBody(
                     )
                 }
             } else {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     when {
                         generation.error != null -> {
@@ -248,10 +242,9 @@ private fun IdleBody(
                             SecondaryButton(stringResource(R.string.idle_records), onRecords, height = 64.dp)
                         }
                         generation.done -> {
-                            Text(stringResource(R.string.idle_generated), style = Type.Label, color = Palette.Success)
-                            PrimaryButton(stringResource(R.string.idle_save_local), { onTakeAway(generation.meetingId) }, icon = Icons.Outlined.SaveAlt, height = 64.dp)
-                            PrimaryButton(stringResource(R.string.idle_take_qr), { onTakeAway(generation.meetingId) }, icon = Icons.Outlined.QrCode2, height = 64.dp)
-                            SecondaryButton(stringResource(R.string.idle_view_minutes), { onMinutes(generation.meetingId) }, height = 64.dp)
+                            PrimaryButton(stringResource(R.string.idle_view_minutes), { onMinutes(generation.meetingId) }, height = 64.dp)
+                            SecondaryButton(stringResource(R.string.idle_save_local), { onTakeAway(generation.meetingId) }, icon = Icons.Outlined.SaveAlt, height = 64.dp)
+                            SecondaryButton(stringResource(R.string.idle_take_qr), { onTakeAway(generation.meetingId) }, icon = Icons.Outlined.QrCode2, height = 64.dp)
                         }
                         else -> Text(
                             stringResource(R.string.idle_generating, (generation.progress * 100).toInt()),
@@ -265,24 +258,12 @@ private fun IdleBody(
     }
 }
 
-@Composable
-private fun IdleStatusLine(settings: AppSettings) {
-    val profile = settings.activeProfile
-    val backend = stringResource(if (profile.isCloud) R.string.backend_cloud_short else R.string.backend_onprem_short)
-    val label = if (profile.demoBackend) "$backend（${stringResource(R.string.backend_demo_short)}）" else backend
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(12.dp).clip(CircleShape).background(Palette.Success))
-        Spacer(Modifier.width(12.dp))
-        Text(stringResource(R.string.idle_ready_backend, label), style = Type.Label.copy(fontSize = 24.sp), maxLines = 1)
-    }
-}
-
 /**
- * The one start control: a wide brand-gradient pill with a soft halo, a mic badge and a large label,
+ * The one start control: a brand-gradient pill with a soft halo, a mic badge and a label, with a green dot when the backend is ready,
  * so it reads from across the room and is hard to miss with a fingertip.
  */
 @Composable
-private fun HeroStartButton(label: String, onClick: () -> Unit, width: Dp, height: Dp) {
+private fun HeroStartButton(label: String, onClick: () -> Unit, width: Dp, height: Dp, ready: Boolean) {
     val glow = Palette.Brand500
     Row(
         Modifier
@@ -320,6 +301,16 @@ private fun HeroStartButton(label: String, onClick: () -> Unit, width: Dp, heigh
             maxLines = 1,
             softWrap = false,
         )
+        if (ready) {
+            Spacer(Modifier.width(height * 0.18f))
+            Box(
+                Modifier
+                    .size(height * 0.2f)
+                    .clip(CircleShape)
+                    .background(Palette.Success)
+                    .border(2.dp, Color(0xCCFFFFFF), CircleShape),
+            )
+        }
     }
 }
 

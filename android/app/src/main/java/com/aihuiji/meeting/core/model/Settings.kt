@@ -56,6 +56,13 @@ data class ServerProfile(
     val timeoutSec: Int = HunyuanDefaults.TIMEOUT_SEC,
 ) {
     val isCloud: Boolean get() = kind == ProfileKind.HUNYUAN_CLOUD
+
+    /** Whether a meeting could start on this profile without further setup (no network check). */
+    fun isReady(hasSecret: (SecretSlot) -> Boolean): Boolean = when {
+        demoBackend -> true
+        isCloud -> appId.isNotBlank() && hasSecret(SecretSlot.SECRET_ID) && hasSecret(SecretSlot.SECRET_KEY) && hasSecret(SecretSlot.API_KEY)
+        else -> baseUrl.isNotBlank()
+    }
     val effectiveAsrPath: String get() = asrPath.ifBlank { HunyuanDefaults.ONPREM_ASR_PATH }
     val effectiveLlmBaseUrl: String
         get() = llmBaseUrl.trim().trimEnd('/').ifBlank {
@@ -134,9 +141,12 @@ data class AppSettings(
     val remoteAudio: Boolean = false,
     val captionBar: BarBounds = BarBounds(),
     val captionIcon: IconPos = IconPos(),
-    /** The start window is separate from the caption window and remembers its own place and size. */
-    val startBar: BarBounds = BarBounds(),
-    val startIcon: IconPos = IconPos(),
+    /**
+     * The start window is separate from the caption window and remembers its own place and size.
+     * Named "dock" so places saved by the earlier mid-screen version (`startBar`) are not restored.
+     */
+    val startDock: BarBounds = BarBounds(),
+    val startDockIcon: IconPos = IconPos(),
 ) {
     val activeProfile: ServerProfile get() = profiles.firstOrNull { it.id == activeProfileId } ?: profiles.first()
     fun profile(kind: ProfileKind): ServerProfile? = profiles.firstOrNull { it.kind == kind }

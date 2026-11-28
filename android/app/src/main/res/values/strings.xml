@@ -340,7 +340,6 @@
     <string name="err_timeout">%1$s请求超时（%2$s，%3$s 秒）：%4$s</string>
     <string name="err_server">%1$s %2$s出错：%3$s</string>
     <string name="err_bad_response">%1$s %2$s返回内容无法解析：%3$s</string>
-    <string name="idle_ready_backend">就绪 · %1$s</string>
     <string name="profile_active">使用中</string>
     <string name="profile_use">设为当前</string>
     <string name="profile_url_hint">服务地址，例如 https://sch900s.corp.local</string>
@@ -390,12 +389,11 @@
     <string name="idle_records">会议记录</string>
     <string name="idle_close">关闭悬浮窗</string>
     <string name="idle_generating">纪要生成中 %1$d%%</string>
-    <string name="idle_generated">纪要已生成</string>
     <string name="idle_failed">纪要生成失败，可在会议记录中重试</string>
     <string name="idle_view_minutes">查看纪要</string>
     <string name="idle_video_on">视频会议 · 同时记录远端声音</string>
     <string name="notif_window">悬浮字幕窗口运行中</string>
-    <string name="post_title">纪要已生成，选择带走方式</string>
+    <string name="post_title">选择带走方式</string>
     <string name="post_hint">可以两种都用；之后随时点右上角“带走”再次打开</string>
     <string name="post_save_title">保存到本机</string>
     <string name="post_save_hint">PDF、Markdown、TXT 三种格式一并保存到文件夹</string>

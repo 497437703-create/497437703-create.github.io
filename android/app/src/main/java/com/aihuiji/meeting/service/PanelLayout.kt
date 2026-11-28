@@ -19,12 +19,12 @@ data class PanelSpec(
     val defaultHDp: Int,
     val maxHFraction: Float,
     val defaultMaxHFraction: Float,
-    /** Where it first appears: the start window floats mid-screen, the caption window is docked to the bottom. */
+    /** Where it first appears: both windows are docked flush to the bottom of the display. */
     val centered: Boolean,
 )
 
 object PanelLayout {
-    val START = PanelSpec(minWDp = 720, minHDp = 300, defaultWDp = 1180, defaultHDp = 360, maxHFraction = 0.85f, defaultMaxHFraction = 0.5f, centered = true)
+    val START = PanelSpec(minWDp = 720, minHDp = 260, defaultWDp = 1660, defaultHDp = 320, maxHFraction = 0.85f, defaultMaxHFraction = 0.42f, centered = false)
     val CAPTION = PanelSpec(minWDp = 900, minHDp = 260, defaultWDp = 1660, defaultHDp = 360, maxHFraction = 0.85f, defaultMaxHFraction = 0.42f, centered = false)
 
     fun spec(kind: PanelKind) = if (kind == PanelKind.START) START else CAPTION
