@@ -219,7 +219,7 @@ private fun IdleBody(
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 32.dp), contentAlignment = Alignment.Center) {
         val room = maxHeight
         val heroHeight = (room * 0.4f).coerceIn(60.dp, 84.dp).let { if (generation != null) minOf(it, maxOf(48.dp, room - 90.dp)) else it }
-        val heroWidth = minOf(heroHeight * 4.4f, maxWidth)
+        val heroWidth = minOf(heroHeight * 2.6f, maxWidth)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             HeroStartButton(stringResource(R.string.start_meeting), onStart, heroWidth, heroHeight, ready)
             if (generation == null) {
@@ -265,6 +265,7 @@ private fun IdleBody(
 @Composable
 private fun HeroStartButton(label: String, onClick: () -> Unit, width: Dp, height: Dp, ready: Boolean) {
     val glow = Palette.Brand500
+    val shape = RoundedCornerShape(height * 0.3f)
     Row(
         Modifier
             .size(width, height)
@@ -276,33 +277,33 @@ private fun HeroStartButton(label: String, onClick: () -> Unit, width: Dp, heigh
                         color = glow.copy(alpha = 0.075f),
                         topLeft = Offset(-grow, -grow),
                         size = Size(size.width + grow * 2, size.height + grow * 2),
-                        cornerRadius = CornerRadius(size.height / 2 + grow),
+                        cornerRadius = CornerRadius(size.height * 0.3f + grow),
                     )
                 }
             }
-            .clip(CircleShape)
+            .clip(shape)
             .background(Brush.horizontalGradient(listOf(Color(0xFFA462F0), Palette.Brand500, Palette.Brand700)))
             .background(Palette.GlassTopHighlight)
-            .border(2.dp, Color(0x59FFFFFF), CircleShape)
+            .border(2.dp, Color(0x59FFFFFF), shape)
             .pressable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
         Box(
-            Modifier.size(height * 0.56f).clip(CircleShape).background(Color(0x33FFFFFF)),
+            Modifier.size(height * 0.5f).clip(CircleShape).background(Color(0x33FFFFFF)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Outlined.Mic, null, tint = Color.White, modifier = Modifier.size(height * 0.32f))
         }
-        Spacer(Modifier.width(height * 0.2f))
+        Spacer(Modifier.width(height * 0.14f))
         Text(
             label,
-            style = Type.TitleL.copy(fontSize = (height.value * 0.36f).sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp, color = Color.White),
+            style = Type.TitleL.copy(fontSize = (height.value * 0.3f).sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, color = Color.White),
             maxLines = 1,
             softWrap = false,
         )
         if (ready) {
-            Spacer(Modifier.width(height * 0.18f))
+            Spacer(Modifier.width(height * 0.12f))
             Box(
                 Modifier
                     .size(height * 0.2f)
