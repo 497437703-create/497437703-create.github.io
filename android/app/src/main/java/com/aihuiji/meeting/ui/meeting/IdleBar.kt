@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.QrCode2
@@ -69,7 +70,6 @@ import com.aihuiji.meeting.core.model.Lang
 import com.aihuiji.meeting.ui.components.BigSwitch
 import com.aihuiji.meeting.ui.components.BrandLogo
 import com.aihuiji.meeting.ui.components.Chip
-import com.aihuiji.meeting.ui.components.PrimaryButton
 import com.aihuiji.meeting.ui.components.SecondaryButton
 import com.aihuiji.meeting.ui.labels.Labels
 import com.aihuiji.meeting.ui.theme.Palette
@@ -242,9 +242,10 @@ private fun IdleBody(
                             SecondaryButton(stringResource(R.string.idle_records), onRecords, height = 64.dp)
                         }
                         generation.done -> {
-                            PrimaryButton(stringResource(R.string.idle_view_minutes), { onMinutes(generation.meetingId) }, height = 64.dp)
-                            SecondaryButton(stringResource(R.string.idle_save_local), { onTakeAway(generation.meetingId) }, icon = Icons.Outlined.SaveAlt, height = 64.dp)
-                            SecondaryButton(stringResource(R.string.idle_take_qr), { onTakeAway(generation.meetingId) }, icon = Icons.Outlined.QrCode2, height = 64.dp)
+                            val rowButton = Modifier.width(300.dp)
+                            SecondaryButton(stringResource(R.string.idle_view_minutes), { onMinutes(generation.meetingId) }, rowButton, icon = Icons.Outlined.Description, height = 64.dp)
+                            SecondaryButton(stringResource(R.string.idle_save_local), { onTakeAway(generation.meetingId) }, rowButton, icon = Icons.Outlined.SaveAlt, height = 64.dp)
+                            SecondaryButton(stringResource(R.string.idle_take_qr), { onTakeAway(generation.meetingId) }, rowButton, icon = Icons.Outlined.QrCode2, height = 64.dp)
                         }
                         else -> Text(
                             stringResource(R.string.idle_generating, (generation.progress * 100).toInt()),
