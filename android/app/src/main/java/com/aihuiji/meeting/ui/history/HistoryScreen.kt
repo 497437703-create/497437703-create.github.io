@@ -15,7 +15,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,10 +59,11 @@ fun HistoryScreen(onOpen: (String) -> Unit, onSettings: () -> Unit, onBack: () -
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconCircleButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack, size = 80.dp)
             Spacer(Modifier.width(24.dp))
-            Text(stringResource(R.string.history_title), style = Type.TitleL)
+            Column {
+                Text(stringResource(R.string.history_title), style = Type.TitleL)
+                Text(stringResource(R.string.history_retention, settings.retentionDays, settings.localCacheLimit), style = Type.Caption, color = Palette.Text2.copy(alpha = 0.8f))
+            }
             Spacer(Modifier.weight(1f))
-            Text(stringResource(R.string.history_retention, settings.retentionDays, settings.localCacheLimit), style = Type.Caption)
-            Spacer(Modifier.width(24.dp))
             ToolAction(Icons.Outlined.FactCheck, stringResource(R.string.action_self_check), { selfCheck = true })
             Spacer(Modifier.width(16.dp))
             ToolAction(Icons.Outlined.Settings, stringResource(R.string.action_settings), onSettings)
@@ -71,8 +77,15 @@ fun HistoryScreen(onOpen: (String) -> Unit, onSettings: () -> Unit, onBack: () -
         }
         Spacer(Modifier.height(32.dp))
         if (meetings.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.recent_empty), style = Type.TitleM, color = Palette.Text2)
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Box(
+                    Modifier.size(120.dp).clip(CircleShape).background(Palette.Brand500.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Outlined.Mic, null, tint = Palette.Brand400, modifier = Modifier.size(56.dp)) }
+                Spacer(Modifier.height(24.dp))
+                Text(stringResource(R.string.recent_empty), style = Type.TitleM)
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.history_empty_hint), style = Type.Caption)
             }
         } else {
             LazyVerticalGrid(

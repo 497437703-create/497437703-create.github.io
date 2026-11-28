@@ -36,6 +36,15 @@ import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import com.aihuiji.meeting.ui.components.pressable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -96,7 +105,7 @@ fun IdleBarContent(actions: IdleActions, chrome: BarChrome, modifier: Modifier =
                 .fillMaxSize()
                 .padding(BarRing)
                 .clip(shape)
-                .background(Palette.Bg0.copy(alpha = 0.96f))
+                .background(Palette.Bg0.copy(alpha = 0.99f))
                 .background(Palette.GlassTopHighlight)
                 .border(1.5.dp, Color(0x40FFFFFF), shape),
         ) {
@@ -154,28 +163,13 @@ private fun IdleToolbar(
     update: ((AppSettings) -> AppSettings) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth().height(88.dp)) {
-        val full = maxWidth >= 1380.dp
         val medium = maxWidth >= 1000.dp
         Row(Modifier.fillMaxSize().padding(start = 20.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).fillMaxHeight().then(chrome.move(null)), verticalAlignment = Alignment.CenterVertically) {
                 BrandLogo(size = 52.dp)
                 Spacer(Modifier.width(12.dp))
                 if (medium) {
-                    Text(stringResource(R.string.app_name), style = Type.Label.copy(fontSize = 28.sp), maxLines = 1)
-                    Spacer(Modifier.width(16.dp))
-                }
-                if (full) {
-                    Row(
-                        Modifier.height(48.dp).clip(CircleShape).background(Palette.Bg2.copy(alpha = 0.85f)).padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(14.dp).clip(CircleShape).background(Palette.Success))
-                        Spacer(Modifier.width(10.dp))
-                        val profile = settings.activeProfile
-                        val backend = stringResource(if (profile.isCloud) R.string.backend_cloud_short else R.string.backend_onprem_short)
-                        val label = if (profile.demoBackend) "$backend（${stringResource(R.string.backend_demo_short)}）" else backend
-                        Text(stringResource(R.string.idle_ready_backend, label), style = Type.Label.copy(fontSize = 22.sp), maxLines = 1)
-                    }
+                    Text(stringResource(R.string.app_name), style = Type.Label.copy(fontSize = 28.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -219,23 +213,33 @@ private fun IdleBody(
     onTakeAway: (String) -> Unit,
     onRecords: () -> Unit,
 ) {
-    Box(Modifier.fillMaxSize().padding(horizontal = 32.dp), contentAlignment = Alignment.Center) {
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 32.dp), contentAlignment = Alignment.Center) {
+        val room = maxHeight
+        val heroHeight = when {
+            generation != null -> if (room >= 220.dp) 104.dp else 88.dp
+            room >= 250.dp -> 128.dp
+            room >= 190.dp -> 104.dp
+            else -> 88.dp
+        }
+        val heroWidth = minOf(heroHeight * 5, maxWidth)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            PrimaryButton(
-                stringResource(R.string.start_meeting),
-                onStart,
-                modifier = Modifier.width(420.dp),
-                icon = Icons.Outlined.Mic,
-                height = 96.dp,
-            )
-            Spacer(Modifier.height(14.dp))
-            Text(
-                stringResource(if (settings.remoteAudio) R.string.idle_video_on else R.string.idle_hint),
-                style = Type.Caption,
-                color = Palette.Text2,
-                textAlign = TextAlign.Center,
-            )
-            if (generation != null) {
+            HeroStartButton(stringResource(R.string.start_meeting), onStart, heroWidth, heroHeight)
+            if (generation == null) {
+                if (room >= 190.dp) {
+                    Spacer(Modifier.height(20.dp))
+                    IdleStatusLine(settings)
+                }
+                if (room >= 250.dp) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(if (settings.remoteAudio) R.string.idle_video_on else R.string.idle_hint),
+                        style = Type.Caption,
+                        color = Palette.Text2.copy(alpha = 0.8f),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                    )
+                }
+            } else {
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     when {
@@ -258,6 +262,64 @@ private fun IdleBody(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun IdleStatusLine(settings: AppSettings) {
+    val profile = settings.activeProfile
+    val backend = stringResource(if (profile.isCloud) R.string.backend_cloud_short else R.string.backend_onprem_short)
+    val label = if (profile.demoBackend) "$backend（${stringResource(R.string.backend_demo_short)}）" else backend
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(12.dp).clip(CircleShape).background(Palette.Success))
+        Spacer(Modifier.width(12.dp))
+        Text(stringResource(R.string.idle_ready_backend, label), style = Type.Label.copy(fontSize = 24.sp), maxLines = 1)
+    }
+}
+
+/**
+ * The one start control: a wide brand-gradient pill with a soft halo, a mic badge and a large label,
+ * so it reads from across the room and is hard to miss with a fingertip.
+ */
+@Composable
+private fun HeroStartButton(label: String, onClick: () -> Unit, width: Dp, height: Dp) {
+    val glow = Palette.Brand500
+    Row(
+        Modifier
+            .size(width, height)
+            .drawBehind {
+                val step = 5.dp.toPx()
+                for (i in 1..7) {
+                    val grow = step * i
+                    drawRoundRect(
+                        color = glow.copy(alpha = 0.075f),
+                        topLeft = Offset(-grow, -grow),
+                        size = Size(size.width + grow * 2, size.height + grow * 2),
+                        cornerRadius = CornerRadius(size.height / 2 + grow),
+                    )
+                }
+            }
+            .clip(CircleShape)
+            .background(Brush.horizontalGradient(listOf(Color(0xFFA462F0), Palette.Brand500, Palette.Brand700)))
+            .background(Palette.GlassTopHighlight)
+            .border(2.dp, Color(0x59FFFFFF), CircleShape)
+            .pressable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.size(height * 0.56f).clip(CircleShape).background(Color(0x33FFFFFF)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Outlined.Mic, null, tint = Color.White, modifier = Modifier.size(height * 0.32f))
+        }
+        Spacer(Modifier.width(height * 0.2f))
+        Text(
+            label,
+            style = Type.TitleL.copy(fontSize = (height.value * 0.36f).sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp, color = Color.White),
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

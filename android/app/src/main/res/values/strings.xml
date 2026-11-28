@@ -267,6 +267,7 @@
     <string name="export_link">链接</string>
 
     <!-- History -->
+    <string name="history_empty_hint">回到悬浮窗，点“开始会议”即可开始记录</string>
     <string name="history_title">全部会议</string>
     <string name="history_retention">保留 %1$d 天 · 本机最多 %2$d 场</string>
     <string name="state_done">已生成 · %1$s</string>

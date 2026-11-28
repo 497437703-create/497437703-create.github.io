@@ -38,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -83,18 +85,28 @@ sealed interface ServerStatus {
 
 @Composable
 fun MeetingCard(record: MeetingRecord, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Column(modifier.height(200.dp).glass(24.dp).pressable(onClick = onClick).padding(28.dp)) {
+    Column(modifier.height(212.dp).glass(28.dp).pressable(onClick = onClick).padding(horizontal = 28.dp, vertical = 26.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (record.mode == MeetingMode.VIDEO) Icons.Outlined.VideoCall else Icons.Outlined.Groups, null, tint = Palette.Brand400, modifier = Modifier.size(32.dp))
-            Spacer(Modifier.width(12.dp))
-            Text(record.title, style = Type.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(
+                Modifier.size(60.dp).clip(CircleShape).background(Palette.Brand500.copy(alpha = 0.22f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (record.mode == MeetingMode.VIDEO) Icons.Outlined.VideoCall else Icons.Outlined.Groups,
+                    null,
+                    tint = Palette.Brand400,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            Text(record.title.substringBefore(" · "), style = Type.Label.copy(fontSize = 28.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.weight(1f))
         Text(
             "${SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(record.startedAtEpochMs))} · ${formatClock(record.durationMs)}",
-            style = Type.Caption.copy(fontFeatureSettings = "tnum"),
+            style = Type.Caption.copy(fontSize = 24.sp, fontFeatureSettings = "tnum"),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(14.dp))
         val (label, color) = when (record.state) {
             MeetingState.DONE -> stringResource(R.string.state_done, stringResource(Labels.template(record.templateId))) to Palette.Success
             MeetingState.GENERATING -> stringResource(R.string.state_generating) to Palette.Brand400
@@ -102,11 +114,16 @@ fun MeetingCard(record: MeetingRecord, modifier: Modifier = Modifier, onClick: (
             else -> stringResource(R.string.state_unfinished) to Palette.Warning
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(12.dp).clip(RoundedCornerShape(6.dp)).background(color))
-            Spacer(Modifier.width(10.dp))
-            Text(label, style = Type.Caption, color = Palette.Text1)
+            Row(
+                Modifier.height(44.dp).clip(CircleShape).background(color.copy(alpha = 0.14f)).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(12.dp).clip(CircleShape).background(color))
+                Spacer(Modifier.width(10.dp))
+                Text(label, style = Type.Caption.copy(fontSize = 22.sp), color = Palette.Text1, maxLines = 1)
+            }
             Spacer(Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = Palette.Text2)
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = Palette.Text2, modifier = Modifier.size(32.dp))
         }
     }
 }
