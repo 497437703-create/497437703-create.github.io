@@ -38,14 +38,17 @@ class MeetingRepository(private val root: File) {
 
     fun findByCode(code: String): MeetingRecord? = _meetings.value.firstOrNull { it.code.equals(code, ignoreCase = true) }
 
-    suspend fun save(record: MeetingRecord) = withContext(Dispatchers.IO) {
-        val dir = dirFor(record.id)
-        val tmp = File(dir, "$FILE.tmp")
-        tmp.writeText(json.encodeToString(MeetingRecord.serializer(), record))
-        tmp.renameTo(File(dir, FILE))
+    /** Returns false when [record] is an in-meeting snapshot that would overwrite an already ended meeting. */
+    suspend fun save(record: MeetingRecord): Boolean = withContext(Dispatchers.IO) {
         synchronized(this@MeetingRepository) {
+            if (isStale(get(record.id), record)) return@withContext false
+            val dir = dirFor(record.id)
+            val tmp = File(dir, "$FILE.tmp")
+            tmp.writeText(json.encodeToString(MeetingRecord.serializer(), record))
+            tmp.renameTo(File(dir, FILE))
             _meetings.value = (listOf(record) + _meetings.value.filterNot { it.id == record.id })
                 .sortedByDescending { it.startedAtEpochMs }
+            true
         }
     }
 
@@ -68,7 +71,13 @@ class MeetingRepository(private val root: File) {
             .forEach { delete(it.id) }
     }
 
-    private companion object {
-        const val FILE = "meeting.json"
+    companion object {
+        private const val FILE = "meeting.json"
+        private val IN_MEETING = setOf(MeetingState.PREPARING, MeetingState.LIVE, MeetingState.PAUSED, MeetingState.ENDING)
+        private val ENDED = setOf(MeetingState.GENERATING, MeetingState.DONE, MeetingState.FAILED)
+
+        /** A late live snapshot must never replace a meeting that has already moved on to minutes. */
+        fun isStale(stored: MeetingRecord?, incoming: MeetingRecord): Boolean =
+            stored != null && stored.state in ENDED && incoming.state in IN_MEETING
     }
 }

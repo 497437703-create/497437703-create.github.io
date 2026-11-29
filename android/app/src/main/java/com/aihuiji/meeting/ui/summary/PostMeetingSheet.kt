@@ -89,13 +89,20 @@ fun PostMeetingSheet(record: MeetingRecord, onShareLink: () -> Unit, onExport: (
     var result by remember { mutableStateOf<SaveResult?>(null) }
 
     fun save(sink: FileSink) {
+        if (saving) return
         saving = true
         scope.launch {
-            result = withContext(Dispatchers.IO) {
-                val files = ExportFormat.entries.map { container.exporter.export(record, it) to it }
-                MinutesSaver.save(files, sink)
+            try {
+                result = withContext(Dispatchers.IO) {
+                    val files = ExportFormat.entries.map { container.exporter.export(record, it) to it }
+                    MinutesSaver.save(files, sink)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                result = SaveResult(emptyList(), ExportFormat.entries.map { it.name }, sink.label)
+            } finally {
+                saving = false
             }
-            saving = false
         }
     }
 
@@ -164,7 +171,7 @@ fun PostMeetingSheet(record: MeetingRecord, onShareLink: () -> Unit, onExport: (
                         height = 88.dp,
                     )
                     Spacer(Modifier.height(14.dp))
-                    SecondaryButton(stringResource(R.string.post_choose_folder), { picker.launch(null) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.FolderOpen, height = 80.dp)
+                    SecondaryButton(stringResource(R.string.post_choose_folder), { if (!saving) picker.launch(null) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.FolderOpen, enabled = !saving, height = 80.dp)
                     result?.let { r ->
                         Spacer(Modifier.height(16.dp))
                         Text(

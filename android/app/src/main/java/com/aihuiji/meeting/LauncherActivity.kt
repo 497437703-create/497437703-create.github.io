@@ -9,12 +9,14 @@ import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.aihuiji.meeting.core.model.MeetingConfig
 import com.aihuiji.meeting.core.model.MeetingMode
 import com.aihuiji.meeting.service.CaptionBarService
 import com.aihuiji.meeting.service.ProjectionConsent
+import com.aihuiji.meeting.vc.VcLauncher
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,8 +78,16 @@ class LauncherActivity : ComponentActivity() {
             val stamp = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date())
             val title = getString(if (video) R.string.title_video else R.string.title_inroom)
             controller.start(config, "$title · $stamp", consent)
+            if (video) openConferenceApp(s.vcAppPackage)
         }
         finish()
+    }
+
+    /** The caption window floats above the conference app, so it is opened full screen once recording has begun. */
+    private fun openConferenceApp(preferred: String) {
+        val app = VcLauncher.installedApp(this, preferred)
+        val opened = app != null && runCatching { VcLauncher.launchFullscreen(this, app.packageName) }.getOrDefault(false)
+        if (!opened) Toast.makeText(applicationContext, R.string.toast_vc_missing, Toast.LENGTH_LONG).show()
     }
 
     companion object {

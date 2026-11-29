@@ -44,6 +44,8 @@ class AudioCaptureEngine(
 
     private val workers = mutableMapOf<Channel, Worker>()
     @Volatile private var paused = false
+    private var aec: AcousticEchoCanceler? = null
+    private var ns: NoiseSuppressor? = null
 
     val activeChannels: Set<Channel> get() = workers.keys
 
@@ -67,8 +69,9 @@ class AudioCaptureEngine(
             return CaptureStart.Failed("AudioRecord not initialised")
         }
         mic.device?.let { record.setPreferredDevice(it) }
-        val aec = if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } else null
-        if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(record.audioSessionId)?.enabled = true
+        releaseEffects()
+        aec = if (AcousticEchoCanceler.isAvailable()) runCatching { AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } }.getOrNull() else null
+        ns = if (NoiseSuppressor.isAvailable()) runCatching { NoiseSuppressor.create(record.audioSessionId)?.apply { enabled = true } }.getOrNull() else null
         start(Channel.LOCAL, record, dir)
         return CaptureStart.Started(mic.name, mic.external, aec?.enabled == true)
     }
@@ -116,8 +119,17 @@ class AudioCaptureEngine(
     fun stop(): Map<Channel, File> {
         val files = workers.mapValues { (_, w) -> w.finish() }
         workers.clear()
+        releaseEffects()
         _levels.value = mapOf(Channel.LOCAL to 0f, Channel.REMOTE to 0f)
         return files
+    }
+
+    // Effects are bound to the near-end session and must stay referenced while it records, or the GC may finalize them mid-meeting.
+    private fun releaseEffects() {
+        aec?.let { runCatching { it.release() } }
+        ns?.let { runCatching { it.release() } }
+        aec = null
+        ns = null
     }
 
     private inner class Worker(val channel: Channel, val record: AudioRecord, val wav: WavWriter) : Thread("capture-$channel") {

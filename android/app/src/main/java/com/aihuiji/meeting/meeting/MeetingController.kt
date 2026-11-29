@@ -41,6 +41,7 @@ import com.aihuiji.meeting.ui.labels.ProviderErrorText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -117,6 +118,8 @@ class MeetingController(
     private var pausedAt = -1L
     private val speakerKeys = mutableMapOf<String, String>()
     private var lastSave = 0L
+    private var liveSave: Job? = null
+    private var ended = false
     @Volatile private var asrErrorText: String? = null
     @Volatile private var translationErrorText: String? = null
     @Volatile private var fallbackText: String? = null
@@ -180,6 +183,11 @@ class MeetingController(
         speakerKeys.clear()
         startRealtime = SystemClock.elapsedRealtime()
         pausedAt = -1
+        synchronized(this) {
+            ended = false
+            liveSave = null
+            lastSave = 0L
+        }
 
         val audio = AudioCaptureEngine(context, ::elapsed).also { engine = it }
         val mic = when (val r = audio.startNear(dir)) {
@@ -317,6 +325,7 @@ class MeetingController(
             asr?.close()
             jobs.forEach { it.cancel() }
             jobs.clear()
+            drainLiveSaves()
             MeetingForegroundService.stop(context)
             val latest = _live.value?.record ?: ending
             val finished = latest.copy(
@@ -512,8 +521,26 @@ class MeetingController(
     private fun persistThrottled() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastSave < 3_000) return
-        lastSave = now
         val rec = _live.value?.record ?: return
-        scope.launch { repository.save(rec.copy(durationMs = elapsed())) }
+        if (rec.state == MeetingState.ENDING) return
+        lastSave = now
+        val duration = elapsed()
+        synchronized(this) {
+            if (ended) return
+            val previous = liveSave
+            liveSave = scope.launch {
+                previous?.join()
+                repository.save(rec.copy(durationMs = duration))
+            }
+        }
+    }
+
+    /** Stops further live snapshots and waits for one already in flight, so it cannot land after the ended record. */
+    private suspend fun drainLiveSaves() {
+        val pending = synchronized(this) {
+            ended = true
+            liveSave.also { liveSave = null }
+        }
+        pending?.cancelAndJoin()
     }
 }
