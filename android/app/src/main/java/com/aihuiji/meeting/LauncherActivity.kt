@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -78,21 +80,28 @@ class LauncherActivity : ComponentActivity() {
             val stamp = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date())
             val title = getString(if (video) R.string.title_video else R.string.title_inroom)
             controller.start(config, "$title · $stamp", consent)
-            if (video) openConferenceApp(s.vcAppPackage)
+            if (video) openConferenceApp(applicationContext, s.vcAppPackage)
         }
         finish()
     }
 
-    /** The caption window floats above the conference app, so it is opened full screen once recording has begun. */
-    private fun openConferenceApp(preferred: String) {
-        val app = VcLauncher.installedApp(this, preferred)
-        val opened = app != null && runCatching { VcLauncher.launchFullscreen(this, app.packageName) }.getOrDefault(false)
-        if (!opened) Toast.makeText(applicationContext, R.string.toast_vc_missing, Toast.LENGTH_LONG).show()
+    /**
+     * The caption window floats above the conference app, so it is opened full screen once recording has begun.
+     * Posted after this activity finishes: the meeting service's startForeground can hold the main thread for
+     * seconds, and a focus change on a still-open LauncherActivity window during that time is reported as an ANR.
+     */
+    private fun openConferenceApp(app: Context, preferred: String) {
+        Handler(Looper.getMainLooper()).postDelayed({
+            val vc = VcLauncher.installedApp(app, preferred)
+            val opened = vc != null && runCatching { VcLauncher.launchFullscreen(app, vc.packageName) }.getOrDefault(false)
+            if (!opened) Toast.makeText(app, R.string.toast_vc_missing, Toast.LENGTH_LONG).show()
+        }, VC_LAUNCH_DELAY_MS)
     }
 
     companion object {
         private const val ACTION_START = "com.aihuiji.meeting.action.START"
         private const val EXTRA_VIDEO = "video"
+        private const val VC_LAUNCH_DELAY_MS = 400L
 
         /** Starts a meeting from the floating window; hosted by this invisible activity so Android can ask for permissions. */
         fun requestStart(context: Context, video: Boolean) {

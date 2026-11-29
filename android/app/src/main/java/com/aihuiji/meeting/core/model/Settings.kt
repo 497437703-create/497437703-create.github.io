@@ -61,7 +61,7 @@ data class ServerProfile(
     fun isReady(hasSecret: (SecretSlot) -> Boolean): Boolean = when {
         demoBackend -> true
         isCloud -> appId.isNotBlank() && hasSecret(SecretSlot.SECRET_ID) && hasSecret(SecretSlot.SECRET_KEY) && hasSecret(SecretSlot.API_KEY)
-        else -> baseUrl.isNotBlank()
+        else -> baseUrl.isNotBlank() && hasSecret(SecretSlot.TOKEN)
     }
     val effectiveAsrPath: String get() = asrPath.ifBlank { HunyuanDefaults.ONPREM_ASR_PATH }
     val effectiveLlmBaseUrl: String

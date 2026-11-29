@@ -81,6 +81,7 @@ class IdleActions(
     val openSettings: () -> Unit,
     val openMinutes: (String) -> Unit,
     val takeAway: (String) -> Unit,
+    val saveLocal: (String) -> Unit,
     val minimize: () -> Unit,
     val close: () -> Unit,
 )
@@ -120,6 +121,7 @@ fun IdleBarContent(actions: IdleActions, chrome: BarChrome, modifier: Modifier =
                     onStart = actions.start,
                     onMinutes = { id -> seenMinutes = id; actions.openMinutes(id) },
                     onTakeAway = { id -> seenMinutes = id; actions.takeAway(id) },
+                    onSaveLocal = actions.saveLocal,
                     onRecords = actions.openRecords,
                 )
                 if (menu != null) {
@@ -211,6 +213,7 @@ private fun IdleBody(
     onStart: () -> Unit,
     onMinutes: (String) -> Unit,
     onTakeAway: (String) -> Unit,
+    onSaveLocal: (String) -> Unit,
     onRecords: () -> Unit,
 ) {
     val tokens = LocalContext.current.container.tokens
@@ -218,7 +221,7 @@ private fun IdleBody(
     val ready = remember(profile) { profile.isReady { slot -> tokens.has(slot.key(profile.id)) } }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 32.dp), contentAlignment = Alignment.Center) {
         val room = maxHeight
-        val heroHeight = (room * 0.4f).coerceIn(60.dp, 84.dp).let { if (generation != null) minOf(it, maxOf(48.dp, room - 90.dp)) else it }
+        val heroHeight = (room * 0.4f).coerceIn(60.dp, 84.dp).let { if (generation != null) minOf(it, maxOf(48.dp, room - 64.dp - HERO_GAP)) else it }
         val heroWidth = minOf(heroHeight * 2.6f, maxWidth)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             HeroStartButton(stringResource(R.string.start_meeting), onStart, heroWidth, heroHeight, ready)
@@ -234,7 +237,7 @@ private fun IdleBody(
                     )
                 }
             } else {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(HERO_GAP))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     when {
                         generation.error != null -> {
@@ -244,7 +247,7 @@ private fun IdleBody(
                         generation.done -> {
                             val rowButton = Modifier.width(300.dp)
                             SecondaryButton(stringResource(R.string.idle_view_minutes), { onMinutes(generation.meetingId) }, rowButton, icon = Icons.Outlined.Description, height = 64.dp)
-                            SecondaryButton(stringResource(R.string.idle_save_local), { onTakeAway(generation.meetingId) }, rowButton, icon = Icons.Outlined.SaveAlt, height = 64.dp)
+                            SecondaryButton(stringResource(R.string.idle_save_local), { onSaveLocal(generation.meetingId) }, rowButton, icon = Icons.Outlined.SaveAlt, height = 64.dp)
                             SecondaryButton(stringResource(R.string.idle_take_qr), { onTakeAway(generation.meetingId) }, rowButton, icon = Icons.Outlined.QrCode2, height = 64.dp)
                         }
                         else -> Text(
@@ -271,11 +274,11 @@ private fun HeroStartButton(label: String, onClick: () -> Unit, width: Dp, heigh
         Modifier
             .size(width, height)
             .drawBehind {
-                val step = 5.dp.toPx()
-                for (i in 1..7) {
+                val step = 4.dp.toPx()
+                for (i in 1..GLOW_RINGS) {
                     val grow = step * i
                     drawRoundRect(
-                        color = glow.copy(alpha = 0.075f),
+                        color = glow.copy(alpha = 0.1f),
                         topLeft = Offset(-grow, -grow),
                         size = Size(size.width + grow * 2, size.height + grow * 2),
                         cornerRadius = CornerRadius(size.height * 0.3f + grow),
@@ -373,3 +376,8 @@ private fun IdleFontMenu(settings: AppSettings, update: ((AppSettings) -> AppSet
         }
     }
 }
+
+private const val GLOW_RINGS = 4
+
+// Clears the start button's glow (GLOW_RINGS x 4 dp) so it never sits on the post-meeting buttons.
+private val HERO_GAP = 24.dp

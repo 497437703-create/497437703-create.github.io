@@ -392,6 +392,7 @@
     <string name="idle_failed">纪要生成失败，可在会议记录中重试</string>
     <string name="idle_view_minutes">查看纪要</string>
     <string name="idle_video_on">视频会议 · 同时记录远端声音</string>
+    <string name="far_unavailable">无法录制远端声音，本场仅记录本地麦克风</string>
     <string name="notif_window">悬浮字幕窗口运行中</string>
     <string name="post_title">选择带走方式</string>
     <string name="post_hint">可以两种都用；之后随时点右上角“带走”再次打开</string>

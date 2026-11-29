@@ -123,6 +123,7 @@ class MeetingController(
     @Volatile private var asrErrorText: String? = null
     @Volatile private var translationErrorText: String? = null
     @Volatile private var fallbackText: String? = null
+    @Volatile private var farErrorText: String? = null
 
     fun elapsed(): Long = if (startRealtime == 0L) 0 else SystemClock.elapsedRealtime() - startRealtime
 
@@ -196,6 +197,7 @@ class MeetingController(
             CaptureStart.NoDevice -> MicStatus.NoDevice
             is CaptureStart.Failed -> MicStatus.Failed(r.reason)
         }
+        farErrorText = if (config.mode == MeetingMode.VIDEO && !wantsFar) context.getString(R.string.far_unavailable) else null
         _live.value = LiveMeeting(
             record = record,
             config = config,
@@ -203,6 +205,7 @@ class MeetingController(
             far = if (config.mode == MeetingMode.VIDEO) (if (wantsFar) FarStatus.ACTIVE else FarStatus.UNAVAILABLE) else FarStatus.NOT_NEEDED,
             location = b.location,
             backend = b.backend,
+            serviceError = farErrorText,
         )
         scope.launch { repository.save(record) }
 
@@ -226,7 +229,7 @@ class MeetingController(
             launch {
                 session.error.collect { e ->
                     asrErrorText = e?.let { ProviderErrorText.describe(context, it) }
-                    _live.update { it?.copy(serviceError = asrErrorText ?: translationErrorText ?: fallbackText) }
+                    _live.update { it?.copy(serviceError = asrErrorText ?: translationErrorText ?: farErrorText ?: fallbackText) }
                 }
             }
             session.events.collect(::onAsrEvent)
@@ -247,8 +250,13 @@ class MeetingController(
     fun attachProjection(projection: MediaProjection) {
         val live = _live.value ?: return
         val ok = engine?.startFar(projection, repository.dirFor(live.record.id)) == true
+        farErrorText = if (ok) null else context.getString(R.string.far_unavailable)
         _live.update {
-            it?.copy(far = if (ok) FarStatus.ACTIVE else FarStatus.UNAVAILABLE, record = it.record.copy(dualChannel = ok || it.location == ProviderLocation.DEMO))
+            it?.copy(
+                far = if (ok) FarStatus.ACTIVE else FarStatus.UNAVAILABLE,
+                record = it.record.copy(dualChannel = ok || it.location == ProviderLocation.DEMO),
+                serviceError = asrErrorText ?: translationErrorText ?: farErrorText ?: fallbackText,
+            )
         }
     }
 
@@ -352,6 +360,7 @@ class MeetingController(
         asrErrorText = null
         translationErrorText = null
         fallbackText = null
+        farErrorText = null
         asr = null
         engine = null
         startRealtime = 0
@@ -505,7 +514,7 @@ class MeetingController(
                         record = if (text == null) l.record else l.record.copy(segments = l.record.segments.map {
                             if (it.id == seg.id) it.copy(translations = it.translations + (target to text)) else it
                         }),
-                        serviceError = asrErrorText ?: translationErrorText ?: fallbackText,
+                        serviceError = asrErrorText ?: translationErrorText ?: farErrorText ?: fallbackText,
                     )
                 }
             }

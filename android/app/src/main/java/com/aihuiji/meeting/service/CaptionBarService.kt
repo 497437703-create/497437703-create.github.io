@@ -60,6 +60,14 @@ import com.aihuiji.meeting.ui.meeting.RawPointer
 import com.aihuiji.meeting.ui.meeting.rawDrag
 import com.aihuiji.meeting.ui.meeting.rememberLiveUiModel
 import com.aihuiji.meeting.ui.theme.AiHuijiTheme
+import android.widget.Toast
+import com.aihuiji.meeting.export.DownloadsSink
+import com.aihuiji.meeting.export.ExportFormat
+import com.aihuiji.meeting.export.MinutesSaver
+import com.aihuiji.meeting.export.SaveLocationStore
+import com.aihuiji.meeting.export.TreeSink
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -416,6 +424,32 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
 
     // ---------------------------------------------------------------- content
 
+    private var savingMinutes = false
+
+    /** 保存到本机 from the start window: writes PDF / Markdown / TXT straight to the last chosen folder (Download/AI会记 by default). */
+    private fun saveMinutesLocally(id: String) {
+        val record = container.repository.get(id) ?: return
+        if (savingMinutes) return
+        savingMinutes = true
+        lifecycleScope.launch {
+            val message = try {
+                val result = withContext(Dispatchers.IO) {
+                    val tree = SaveLocationStore(this@CaptionBarService).tree
+                    val sink = tree?.let { runCatching { TreeSink(this@CaptionBarService, it) }.getOrNull() } ?: DownloadsSink(this@CaptionBarService)
+                    MinutesSaver.save(ExportFormat.entries.map { container.exporter.export(record, it) to it }, sink)
+                }
+                if (result.ok) getString(R.string.post_saved, result.saved.size, result.where)
+                else getString(R.string.post_save_failed, result.failed.joinToString())
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                getString(R.string.post_save_failed, e.message ?: e.javaClass.simpleName)
+            } finally {
+                savingMinutes = false
+            }
+            Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private val idleActions by lazy {
         IdleActions(
             start = { LauncherActivity.requestStart(this, settingsStore.value.remoteAudio) },
@@ -423,6 +457,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             openSettings = { MainActivity.open(this, MainActivity.ROUTE_SETTINGS) },
             openMinutes = { MainActivity.open(this, MainActivity.ROUTE_SUMMARY, it) },
             takeAway = { TakeawayActivity.open(this, it) },
+            saveLocal = ::saveMinutesLocally,
             minimize = { startMinimized.value = true },
             close = { stopSelf() },
         )
