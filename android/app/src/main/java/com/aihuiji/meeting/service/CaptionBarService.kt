@@ -456,7 +456,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             openRecords = { MainActivity.open(this, MainActivity.ROUTE_HISTORY) },
             openSettings = { MainActivity.open(this, MainActivity.ROUTE_SETTINGS) },
             openMinutes = { MainActivity.open(this, MainActivity.ROUTE_SUMMARY, it) },
-            takeAway = { TakeawayActivity.open(this, it) },
+            takeAway = { TakeawayActivity.openQr(this, it) },
             saveLocal = ::saveMinutesLocally,
             minimize = { startMinimized.value = true },
             close = { stopSelf() },

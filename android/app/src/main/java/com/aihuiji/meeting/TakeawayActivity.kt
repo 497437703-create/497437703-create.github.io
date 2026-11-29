@@ -26,11 +26,13 @@ import com.aihuiji.meeting.ui.theme.AiHuijiTheme
  */
 class TakeawayActivity : ComponentActivity() {
     private var meetingId: String? = null
+    private var qrOnly by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         meetingId = intent.getStringExtra(EXTRA_ID)
+        qrOnly = intent.getBooleanExtra(EXTRA_QR_ONLY, false)
         container.meetingController.setBarSuppressed(true)
         setContent {
             AiHuijiTheme {
@@ -39,6 +41,15 @@ class TakeawayActivity : ComponentActivity() {
                 var overlay by remember { mutableStateOf<Overlay?>(null) }
                 if (record == null) {
                     Box(androidx.compose.ui.Modifier.fillMaxSize())
+                } else if (qrOnly) {
+                    val share = record.share
+                    ShareQrDialog(
+                        url = share?.url ?: "aihuiji://summary/${record.id}",
+                        code = record.code,
+                        expiresAt = share?.expiresAtEpochMs,
+                        title = getString(R.string.post_qr_hint),
+                        onClose = ::finish,
+                    )
                 } else {
                     PostMeetingSheet(
                         record,
@@ -73,6 +84,7 @@ class TakeawayActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         meetingId = intent.getStringExtra(EXTRA_ID)
+        qrOnly = intent.getBooleanExtra(EXTRA_QR_ONLY, false)
     }
 
     override fun onDestroy() {
@@ -84,11 +96,18 @@ class TakeawayActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_ID = "id"
+        private const val EXTRA_QR_ONLY = "qr_only"
 
-        fun open(context: Context, meetingId: String) {
+        fun open(context: Context, meetingId: String) = start(context, meetingId, qrOnly = false)
+
+        /** 二维码带走 from the start window: only the QR code, without the save choices. */
+        fun openQr(context: Context, meetingId: String) = start(context, meetingId, qrOnly = true)
+
+        private fun start(context: Context, meetingId: String, qrOnly: Boolean) {
             context.startActivity(
                 Intent(context, TakeawayActivity::class.java)
                     .putExtra(EXTRA_ID, meetingId)
+                    .putExtra(EXTRA_QR_ONLY, qrOnly)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             )
         }
