@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aihuiji.meeting.R
@@ -109,165 +110,12 @@ class BarChrome(
 
 class BarActions(
     val minimize: () -> Unit,
-    val openMore: () -> Unit,
-    val openShare: () -> Unit,
     val openEnd: () -> Unit,
     val segmentMenu: (Segment) -> Unit,
     val wantKeyboard: (Boolean) -> Unit,
 )
 
 internal enum class BarMenu { LANGUAGE, FONT }
-
-@Composable
-fun CaptionBarContent(model: LiveUiModel, actions: BarActions, chrome: BarChrome, modifier: Modifier = Modifier) {
-    var menu by remember { mutableStateOf<BarMenu?>(null) }
-    var notesOpen by remember { mutableStateOf(false) }
-    var lastMark by remember { mutableStateOf<Mark?>(null) }
-    LaunchedEffect(notesOpen) { actions.wantKeyboard(notesOpen) }
-    DisposableEffect(Unit) { onDispose { actions.wantKeyboard(false) } }
-
-    val shape = RoundedCornerShape(28.dp)
-    Box(modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(BarRing)
-                .clip(shape)
-                .background(Palette.Bg0.copy(alpha = 0.96f))
-                .background(Palette.GlassTopHighlight)
-                .border(1.5.dp, Color(0x40FFFFFF), shape),
-        ) {
-            BarToolbar(
-                model = model,
-                actions = actions,
-                chrome = chrome,
-                menu = menu,
-                onMenu = { menu = if (menu == it) null else it },
-                notesOpen = notesOpen,
-                onNotes = { notesOpen = !notesOpen; menu = null },
-                onMark = { lastMark = model.controller.addMark(MarkTag.KEY) },
-            )
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Stroke))
-            BarBody(
-                model = model,
-                actions = actions,
-                menu = menu,
-                onCloseMenu = { menu = null },
-                notesOpen = notesOpen,
-                onNotes = { notesOpen = !notesOpen },
-                lastMark = lastMark,
-                onMarkChange = { lastMark = it },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        ResizeGrips(chrome)
-    }
-}
-
-// ------------------------------------------------------------------ toolbar
-
-@Composable
-private fun BarToolbar(
-    model: LiveUiModel,
-    actions: BarActions,
-    chrome: BarChrome,
-    menu: BarMenu?,
-    onMenu: (BarMenu) -> Unit,
-    notesOpen: Boolean,
-    onNotes: () -> Unit,
-    onMark: () -> Unit,
-) {
-    val live = model.live
-    val s = model.settings
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(88.dp)) {
-        val full = maxWidth >= 1380.dp
-        val medium = maxWidth >= 1000.dp
-        Row(Modifier.fillMaxSize().padding(start = 20.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.weight(1f).fillMaxHeight().then(chrome.move(null)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BrandLogo(size = 52.dp)
-                Spacer(Modifier.width(12.dp))
-                if (medium) {
-                    Text(stringResource(R.string.app_name), style = Type.Label.copy(fontSize = 28.sp), maxLines = 1)
-                    Spacer(Modifier.width(16.dp))
-                }
-                BarStatus(model, showLabel = full)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (live.isPaused) {
-                    BarIcon(Icons.Outlined.PlayArrow, stringResource(R.string.action_resume), model.controller::resume, selected = true)
-                } else {
-                    BarIcon(Icons.Outlined.Pause, stringResource(R.string.action_pause), model.controller::pause)
-                }
-                BarIcon(Icons.Outlined.Flag, stringResource(R.string.action_mark), onMark)
-                BarIcon(Icons.Outlined.EditNote, stringResource(R.string.action_notes), onNotes, selected = notesOpen)
-                BarDivider()
-
-                val targets = if (live.translationEnabled) live.targetLangs.joinToString("·") { it.tag } else ""
-                BarPill(
-                    icon = Icons.Outlined.Translate,
-                    text = if (medium) stringResource(R.string.bar_language) + if (targets.isNotEmpty()) " · $targets" else "" else null,
-                    onClick = { onMenu(BarMenu.LANGUAGE) },
-                    active = menu == BarMenu.LANGUAGE,
-                    dot = live.translationEnabled,
-                )
-                BarPill(
-                    icon = Icons.Outlined.TextFields,
-                    text = if (medium) stringResource(Labels.barFont(s.captionSize)) else null,
-                    onClick = { onMenu(BarMenu.FONT) },
-                    active = menu == BarMenu.FONT,
-                )
-                val canToggle = live.translationEnabled && live.targetLangs.isNotEmpty()
-                val showOriginal = s.translationDisplay != TranslationDisplay.TRANSLATION_ONLY || !canToggle
-                BarPill(
-                    icon = if (showOriginal) Icons.Outlined.Subtitles else Icons.Outlined.SubtitlesOff,
-                    text = if (medium) stringResource(if (showOriginal) R.string.bar_hide_original else R.string.bar_show_original) else null,
-                    onClick = {
-                        model.updateSettings {
-                            it.copy(translationDisplay = if (showOriginal) TranslationDisplay.TRANSLATION_ONLY else TranslationDisplay.INTERLEAVED)
-                        }
-                    },
-                    enabled = canToggle,
-                    chevron = false,
-                )
-                BarDivider()
-                BarIcon(Icons.Outlined.Tune, stringResource(R.string.action_more), actions.openMore)
-                BarIcon(Icons.Outlined.Remove, stringResource(R.string.action_minimize), actions.minimize)
-                BarIcon(Icons.Outlined.Close, stringResource(R.string.action_end_meeting), actions.openEnd, tint = Palette.Danger)
-            }
-        }
-    }
-}
-
-@Composable
-private fun BarStatus(model: LiveUiModel, showLabel: Boolean) {
-    val paused = model.live.isPaused
-    val blink by rememberInfiniteTransition(label = "rec").animateFloat(
-        initialValue = 1f,
-        targetValue = 0.3f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "rec",
-    )
-    Row(
-        Modifier.height(48.dp).clip(RoundedCornerShape(24.dp)).background(Palette.Bg2.copy(alpha = 0.85f)).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(14.dp).clip(CircleShape).alpha(if (paused) 1f else blink).background(if (paused) Palette.Warning else Palette.Danger))
-        if (showLabel) {
-            Spacer(Modifier.width(10.dp))
-            Text(stringResource(if (paused) R.string.state_paused else R.string.state_recording), style = Type.Label.copy(fontSize = 22.sp), maxLines = 1)
-        }
-        Spacer(Modifier.width(10.dp))
-        Text(
-            formatClock(model.live.elapsedMs),
-            style = Type.Label.copy(fontSize = 22.sp, fontFeatureSettings = "tnum"),
-            color = Palette.Text2,
-            maxLines = 1,
-        )
-    }
-}
 
 @Composable
 internal fun BarIcon(icon: ImageVector, description: String, onClick: () -> Unit, selected: Boolean = false, tint: Color = Palette.Text1) {
@@ -320,89 +168,8 @@ internal fun BarDivider() {
     Box(Modifier.padding(horizontal = 8.dp).width(1.dp).height(32.dp).background(Palette.Stroke))
 }
 
-// ------------------------------------------------------------------ body
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BarBody(
-    model: LiveUiModel,
-    actions: BarActions,
-    menu: BarMenu?,
-    onCloseMenu: () -> Unit,
-    notesOpen: Boolean,
-    onNotes: () -> Unit,
-    lastMark: Mark?,
-    onMarkChange: (Mark?) -> Unit,
-    modifier: Modifier,
-) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val bodyW = maxWidth
-        val bodyH = maxHeight
-        Row(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                CaptionList(
-                    segments = model.record.segments,
-                    speakers = model.speakers,
-                    activeSpeakerId = model.live.activeSpeakerId,
-                    style = model.captionStyle(),
-                    onLongPress = actions.segmentMenu,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
-                    empty = { BarListening(model) },
-                )
-                Box(
-                    Modifier.align(Alignment.TopCenter).fillMaxWidth().height(24.dp)
-                        .background(Brush.verticalGradient(listOf(Palette.Bg0.copy(alpha = 0.96f), Color.Transparent))),
-                )
-                LinkBanner(model.live.link, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
-                ServiceErrorBanner(model.live.serviceError, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp, start = 20.dp, end = 20.dp))
-                lastMark?.let { mark ->
-                    MarkFeedback(
-                        mark = mark,
-                        onRetag = { tag -> model.controller.retagMark(mark.id, tag); onMarkChange(mark.copy(tag = tag)) },
-                        onDismiss = { onMarkChange(null) },
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
-                    )
-                }
-            }
-            if (notesOpen) {
-                Box(Modifier.width(1.dp).fillMaxHeight().background(Palette.Stroke))
-                NotesPanel(
-                    model = model,
-                    modifier = Modifier.width(minOf(560.dp, bodyW * 0.46f)).fillMaxHeight().padding(20.dp),
-                    onClose = onNotes,
-                )
-            }
-        }
-        if (menu != null) {
-            Box(
-                Modifier.fillMaxSize().background(Palette.Bg0.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { onCloseMenu() } },
-            )
-            val menuShape = RoundedCornerShape(24.dp)
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(12.dp)
-                    .widthIn(max = minOf(780.dp, bodyW - 24.dp))
-                    .heightIn(max = bodyH - 24.dp)
-                    .clip(menuShape)
-                    .background(Palette.Bg2)
-                    .border(1.dp, Palette.Stroke, menuShape)
-                    .pointerInput(Unit) { detectTapGestures { } }
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-            ) {
-                when (menu) {
-                    BarMenu.LANGUAGE -> LanguageMenu(model)
-                    BarMenu.FONT -> FontMenu(model)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BarListening(model: LiveUiModel) {
+internal fun BarListening(model: LiveUiModel) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Waveform(level = if (model.live.isPaused) 0f else 0.4f, maxHeight = 56.dp, barWidth = 9.dp, gap = 7.dp)
         Spacer(Modifier.width(24.dp))
@@ -416,7 +183,7 @@ private fun BarListening(model: LiveUiModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LanguageMenu(model: LiveUiModel) {
+internal fun LanguageMenu(model: LiveUiModel) {
     val live = model.live
     val primary = live.record.primaryLang
     val fallbackTarget = if (primary == Lang.EN) Lang.ZH else Lang.EN
@@ -448,7 +215,7 @@ private fun LanguageMenu(model: LiveUiModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FontMenu(model: LiveUiModel) {
+internal fun FontMenu(model: LiveUiModel) {
     Column {
         Text(stringResource(R.string.more_font_size), style = Type.Caption)
         Spacer(Modifier.height(10.dp))
@@ -463,14 +230,14 @@ private fun FontMenu(model: LiveUiModel) {
 // ------------------------------------------------------------------ resize grips
 
 @Composable
-internal fun ResizeGrips(chrome: BarChrome) {
+internal fun ResizeGrips(chrome: BarChrome, visible: Boolean = true, grab: Dp = EdgeGrab, cornerGrab: Dp = CornerGrab) {
     val e = chrome.edges
     val l = e and EDGE_L != 0
     val t = e and EDGE_T != 0
     val r = e and EDGE_R != 0
     val b = e and EDGE_B != 0
     Box(Modifier.fillMaxSize()) {
-        Canvas(Modifier.fillMaxSize()) {
+        if (visible) Canvas(Modifier.fillMaxSize()) {
             val mid = BarRing.toPx() / 2f
             val stroke = 5.dp.toPx()
             val color = Color(0x70FFFFFF)
@@ -489,15 +256,15 @@ internal fun ResizeGrips(chrome: BarChrome) {
             if (r && b) drawArc(color, 0f, 90f, false, Offset(w - mid - box.width, h - mid - box.height), box, style = st)
             if (l && b) drawArc(color, 90f, 90f, false, Offset(mid, h - mid - box.height), box, style = st)
         }
-        val padH = if (l || r) CornerGrab else 0.dp
-        val padV = if (t || b) CornerGrab else 0.dp
-        if (l) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(EdgeGrab).padding(vertical = padV).then(chrome.resize(EDGE_L)))
-        if (r) Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(EdgeGrab).padding(vertical = padV).then(chrome.resize(EDGE_R)))
-        if (t) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(EdgeGrab).padding(horizontal = padH).then(chrome.resize(EDGE_T)))
-        if (b) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(EdgeGrab).padding(horizontal = padH).then(chrome.resize(EDGE_B)))
-        if (l && t) Box(Modifier.align(Alignment.TopStart).size(CornerGrab).then(chrome.resize(EDGE_L or EDGE_T)))
-        if (r && t) Box(Modifier.align(Alignment.TopEnd).size(CornerGrab).then(chrome.resize(EDGE_R or EDGE_T)))
-        if (l && b) Box(Modifier.align(Alignment.BottomStart).size(CornerGrab).then(chrome.resize(EDGE_L or EDGE_B)))
-        if (r && b) Box(Modifier.align(Alignment.BottomEnd).size(CornerGrab).then(chrome.resize(EDGE_R or EDGE_B)))
+        val padH = if (l || r) cornerGrab else 0.dp
+        val padV = if (t || b) cornerGrab else 0.dp
+        if (l) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(grab).padding(vertical = padV).then(chrome.resize(EDGE_L)))
+        if (r) Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(grab).padding(vertical = padV).then(chrome.resize(EDGE_R)))
+        if (t) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(grab).padding(horizontal = padH).then(chrome.resize(EDGE_T)))
+        if (b) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(grab).padding(horizontal = padH).then(chrome.resize(EDGE_B)))
+        if (l && t) Box(Modifier.align(Alignment.TopStart).size(cornerGrab).then(chrome.resize(EDGE_L or EDGE_T)))
+        if (r && t) Box(Modifier.align(Alignment.TopEnd).size(cornerGrab).then(chrome.resize(EDGE_R or EDGE_T)))
+        if (l && b) Box(Modifier.align(Alignment.BottomStart).size(cornerGrab).then(chrome.resize(EDGE_L or EDGE_B)))
+        if (r && b) Box(Modifier.align(Alignment.BottomEnd).size(cornerGrab).then(chrome.resize(EDGE_R or EDGE_B)))
     }
 }

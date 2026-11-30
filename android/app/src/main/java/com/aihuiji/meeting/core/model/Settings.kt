@@ -147,6 +147,10 @@ data class AppSettings(
      */
     val startDock: BarBounds = BarBounds(),
     val startDockIcon: IconPos = IconPos(),
+    /** 转写中 v3: the opaque caption bar and the control panel remember their own places. [captionBar] is the pre-v3 window and is no longer used. */
+    val captionDock: BarBounds = BarBounds(),
+    val controlDock: BarBounds = BarBounds(),
+    val controlDockIcon: IconPos = IconPos(),
 ) {
     val activeProfile: ServerProfile get() = profiles.firstOrNull { it.id == activeProfileId } ?: profiles.first()
     fun profile(kind: ProfileKind): ServerProfile? = profiles.firstOrNull { it.kind == kind }

@@ -41,6 +41,7 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -101,8 +102,11 @@ object CaptionSizing {
     fun panel(base: ScreenSizeClass, size: CaptionSize): Int =
         (base.panelCaptionSp + step(size) * 4).coerceIn(26, 40)
 
-    fun bar(base: ScreenSizeClass, size: CaptionSize): Int =
-        (base.panelCaptionSp + 8 + step(size) * 6).coerceIn(30, 64)
+    /** Caption bar body size; the standard step is the 34 sp of the approved 转写中 v3 mockup on every screen class. */
+    fun bar(@Suppress("UNUSED_PARAMETER") base: ScreenSizeClass, size: CaptionSize): Int =
+        (BAR_BODY_SP + step(size) * 4).coerceIn(26, 56)
+
+    const val BAR_BODY_SP = 34
 
     private fun step(size: CaptionSize) = when (size) {
         CaptionSize.S -> -1
@@ -125,6 +129,7 @@ fun CaptionList(
     onLongPress: (Segment) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(vertical = 24.dp),
+    userScroll: Boolean = true,
     empty: @Composable () -> Unit = {},
 ) {
     val state = rememberLazyListState()
@@ -159,7 +164,8 @@ fun CaptionList(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
             reverseLayout = true,
-            verticalArrangement = Arrangement.spacedBy(if (style.bar) 12.dp else if (style.wide) 32.dp else 22.dp, Alignment.Bottom),
+            userScrollEnabled = userScroll,
+            verticalArrangement = Arrangement.spacedBy(if (style.bar) 0.dp else if (style.wide) 32.dp else 22.dp, Alignment.Bottom),
         ) {
             items(newestFirst, key = { it.id }) { seg ->
                 CaptionBlock(
@@ -348,6 +354,11 @@ fun SegmentActionMenu(
 }
 
 
+private val BarSpeaker1 = Color(0xFF9D51F5)
+private val BarSpeaker2 = Color(0xFF3DB1A4)
+private val BarTime = Color(0xFFBCB9C7)
+private val BarBody = Color(0xFFFCFAFE)
+
 /** Compact caption paragraph for the bottom caption bar: speaker tag inline, translation in blue underneath. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -363,23 +374,27 @@ private fun BarCaptionBlock(
     val showOriginal = style.display != TranslationDisplay.TRANSLATION_ONLY || translations.isEmpty()
     val remoteShort = androidx.compose.ui.res.stringResource(R.string.channel_remote_short)
     val pending = androidx.compose.ui.res.stringResource(R.string.translation_pending)
-    val speakerColor = Palette.speaker(speaker?.colorIndex ?: 0)
+    val speakerColor = when (speaker?.colorIndex ?: 0) {
+        0 -> BarSpeaker1
+        1 -> BarSpeaker2
+        else -> Palette.speaker(speaker?.colorIndex ?: 0)
+    }
     val name = Labels.speakerName(speaker)
     val remote = style.showChannelBadges && speaker?.channel == com.aihuiji.meeting.core.model.Channel.REMOTE
 
     fun androidx.compose.ui.text.AnnotatedString.Builder.header() {
         if (style.showAvatars) {
-            withStyle(SpanStyle(color = speakerColor, fontWeight = FontWeight.Bold, fontSize = (size * 0.62f).sp)) {
+            withStyle(SpanStyle(color = speakerColor, fontWeight = FontWeight.Normal, fontSize = (size * 0.68f).sp)) {
                 append(if (remote) "$name · $remoteShort" else name)
                 append("   ")
             }
         }
         if (style.showTimestamps) {
-            withStyle(SpanStyle(color = Palette.Text2, fontSize = (size * 0.5f).sp)) { append(formatClock(segment.startMs) + "   ") }
+            withStyle(SpanStyle(color = BarTime, fontSize = (size * 0.68f).sp)) { append(formatClock(segment.startMs) + "   ") }
         }
     }
 
-    val base = Type.Body.copy(fontSize = size.sp, lineHeight = (size * 1.38f).sp, fontWeight = FontWeight.Medium)
+    val base = Type.Body.copy(fontSize = size.sp, lineHeight = (size * 1.2f).sp, fontWeight = FontWeight.Normal)
     Column(
         modifier
             .fillMaxWidth()
@@ -389,7 +404,7 @@ private fun BarCaptionBlock(
                 onClick = {},
                 onLongClick = onLongPress,
             )
-            .padding(vertical = 2.dp)
+            .padding(vertical = (size * 0.4f).dp)
             .animateContentSize(tween(120)),
     ) {
         if (showOriginal) {
@@ -402,7 +417,7 @@ private fun BarCaptionBlock(
                     }
                 },
                 style = base,
-                color = Palette.Text1,
+                color = BarBody,
             )
         }
         translations.forEachIndexed { index, lang ->

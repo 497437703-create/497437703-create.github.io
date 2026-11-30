@@ -18,20 +18,51 @@ class PanelLayoutTest {
     private val d = 2f
 
     @Test
-    fun oneWindowAtATime() {
+    fun oneModeAtATime() {
         assertEquals(PanelKind.START, PanelLayout.visible(meetingActive = false))
         assertEquals(PanelKind.CAPTION, PanelLayout.visible(meetingActive = true))
+        assertEquals(setOf(PanelKind.START), PanelLayout.windows(meetingActive = false))
+        assertEquals(setOf(PanelKind.CAPTION, PanelKind.CONTROL), PanelLayout.windows(meetingActive = true))
     }
 
     @Test
-    fun bothWindowsDockToTheBottomAndStartMirrorsCaptionWidth() {
-        val start = PanelLayout.initialRect(PanelLayout.START, BarBounds(), w, h, d)
-        val captions = PanelLayout.initialRect(PanelLayout.CAPTION, BarBounds(), w, h, d)
+    fun startWindowStaysFlushToTheBottomWhateverTheNavigationInset() {
+        val start = PanelLayout.initialRect(PanelLayout.START, BarBounds(), w, h, d, bottomInsetPx = 120)
         assertEquals(h, start.bottom)
-        assertEquals(h, captions.bottom)
-        assertEquals(captions.width, start.width)
-        assertEquals((w - start.width) / 2, start.left)
-        assertTrue(start.height <= captions.height)
+        assertEquals((PanelLayout.START.defaultWDp * d).toInt(), start.width)
+        assertEquals((PanelLayout.START.defaultHDp * d).toInt(), start.height)
+    }
+
+    @Test
+    fun captionBarIsTheMockupSizeAndSitsAboveTheNavigationBar() {
+        val nav = 120
+        val bar = PanelLayout.initialRect(PanelLayout.CAPTION, BarBounds(), w, h, d, bottomInsetPx = nav)
+        assertEquals(1610 * 2, bar.width)
+        assertEquals(187 * 2, bar.height)
+        assertEquals((w - bar.width) / 2, bar.left)
+        assertEquals(h - nav - PanelLayout.CAPTION_NAV_GAP_DP * 2, bar.bottom)
+    }
+
+    @Test
+    fun controlPanelFloatsOnTheRightAboveTheCaptionBar() {
+        val bar = PanelLayout.initialRect(PanelLayout.CAPTION, BarBounds(), w, h, d, bottomInsetPx = 120)
+        val panel = PanelLayout.controlRect(BarBounds(), bar, w, h, d)
+        assertEquals(278 * 2, panel.width)
+        assertEquals(208 * 2, panel.height)
+        assertEquals(w - PanelLayout.CONTROL_MARGIN_RIGHT_DP * 2, panel.right)
+        assertTrue(panel.bottom <= bar.top - PanelLayout.CONTROL_GAP_ABOVE_CAPTION_DP * 2)
+        assertTrue(panel.top >= PanelLayout.CONTROL_MARGIN_TOP_DP * 2)
+    }
+
+    @Test
+    fun controlPanelRestoresOnlyItsPositionAndStaysOnScreen() {
+        val bar = PanelLayout.initialRect(PanelLayout.CAPTION, BarBounds(), w, h, d)
+        val moved = PanelLayout.controlRect(BarBounds(200, 300, 99, 99), bar, w, h, d)
+        assertEquals(200, moved.left)
+        assertEquals(300, moved.top)
+        assertEquals(278 * 2, moved.width)
+        val off = PanelLayout.controlRect(BarBounds(w, h, 99, 99), bar, w, h, d)
+        assertTrue(off.right <= w && off.bottom <= h)
     }
 
     @Test
@@ -55,14 +86,14 @@ class PanelLayoutTest {
 
     @Test
     fun windowsRememberTheirPlaceIndependently() {
-        val s = AppSettings(startDock = BarBounds(100, 200, 2400, 700), captionBar = BarBounds(0, 1400, 3200, 700))
+        val s = AppSettings(startDock = BarBounds(100, 200, 2400, 700), captionDock = BarBounds(0, 1400, 3200, 700))
         val start = PanelLayout.initialRect(PanelLayout.START, s.startDock, w, h, d)
-        val captions = PanelLayout.initialRect(PanelLayout.CAPTION, s.captionBar, w, h, d)
+        val captions = PanelLayout.initialRect(PanelLayout.CAPTION, s.captionDock, w, h, d)
         assertEquals(100, start.left)
         assertEquals(200, start.top)
         assertEquals(1400, captions.top)
         val moved = s.copy(startDock = BarBounds(900, 900, 2400, 700))
-        assertEquals(s.captionBar, moved.captionBar)
+        assertEquals(s.captionDock, moved.captionDock)
     }
 
     @Test

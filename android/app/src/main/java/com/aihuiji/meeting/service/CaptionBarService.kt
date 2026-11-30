@@ -12,6 +12,7 @@ import android.widget.FrameLayout
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import androidx.compose.animation.Crossfade
@@ -43,6 +44,7 @@ import com.aihuiji.meeting.meeting.MicStatus
 import com.aihuiji.meeting.ui.meeting.BarActions
 import com.aihuiji.meeting.ui.meeting.BarChrome
 import com.aihuiji.meeting.ui.meeting.CaptionBarContent
+import com.aihuiji.meeting.ui.meeting.CaptionControlContent
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aihuiji.meeting.ui.meeting.EDGE_ALL
 import com.aihuiji.meeting.ui.meeting.IdleActions
@@ -80,9 +82,10 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Two independent floating windows, each with its own geometry, drag, resize, minimise state and saved place:
+ * Independent floating windows, each with its own geometry, drag, resize, minimise state and saved place:
  *  - the start window (before a meeting): the start control, language / font, records and settings;
- *  - the caption window (during a meeting): live captions only, docked to the bottom.
+ *  - during a meeting (转写中 v3): the opaque caption bar docked above the navigation bar, and a small control
+ *    panel floating on the right whose 更多 flyout opens to the left.
  * They are separate [WindowManager] views, so moving, resizing or minimising one never touches the other.
  * Neither window takes focus, so every touch outside them reaches the app below.
  */
@@ -101,6 +104,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
     private var screenW = 0
     private var screenH = 0
     private var density = 1f
+    private var bottomInsetPx = 0
     private var started = false
     private var meetingSeen = false
     private val startMinimized = MutableStateFlow(false)
@@ -120,12 +124,24 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
     private val captionPanel by lazy {
         Panel(
             kind = PanelKind.CAPTION,
-            savedBounds = { settingsStore.value.captionBar },
-            saveBounds = { b -> settingsStore.update { it.copy(captionBar = b) } },
-            savedIcon = { settingsStore.value.captionIcon },
-            saveIcon = { p -> settingsStore.update { it.copy(captionIcon = p) } },
-            minimized = controller.barMinimized,
+            savedBounds = { settingsStore.value.captionDock },
+            saveBounds = { b -> settingsStore.update { it.copy(captionDock = b) } },
+            savedIcon = { IconPos() },
+            saveIcon = {},
+            minimized = MutableStateFlow(false),
             content = { chrome -> CaptionRoot(chrome) },
+        )
+    }
+
+    private val controlPanel by lazy {
+        Panel(
+            kind = PanelKind.CONTROL,
+            savedBounds = { settingsStore.value.controlDock },
+            saveBounds = { b -> settingsStore.update { it.copy(controlDock = b) } },
+            savedIcon = { settingsStore.value.controlDockIcon },
+            saveIcon = { p -> settingsStore.update { it.copy(controlDockIcon = p) } },
+            minimized = controller.barMinimized,
+            content = { chrome -> ControlRoot(chrome) },
         )
     }
 
@@ -168,6 +184,8 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         val bounds = wm.currentWindowMetrics.bounds
         screenW = bounds.width()
         screenH = bounds.height()
+        bottomInsetPx = wm.currentWindowMetrics.windowInsets
+            .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars() or WindowInsets.Type.tappableElement()).bottom
 
         lifecycleScope.launch {
             controller.live.map { it != null }.distinctUntilChanged().collect { active ->
@@ -177,8 +195,10 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
                         startPanel.detach()
                         startMinimized.value = false
                         captionPanel.attach()
+                        controlPanel.attach()
                     }
-                    PanelKind.START -> {
+                    else -> {
+                        controlPanel.detach()
                         captionPanel.detach()
                         if (meetingSeen) {
                             // The start window always comes back to its bottom default once a meeting has ended.
@@ -192,11 +212,14 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         }
         lifecycleScope.launch {
             controller.barSuppressed.collect { hidden ->
-                val v = if (hidden) View.GONE else View.VISIBLE
-                startPanel.setVisibility(v)
-                captionPanel.setVisibility(v)
-                dialogView?.visibility = v
+                startPanel.refreshVisibility()
+                captionPanel.refreshVisibility()
+                controlPanel.refreshVisibility()
+                dialogView?.visibility = if (hidden) View.GONE else View.VISIBLE
             }
+        }
+        lifecycleScope.launch {
+            controller.barMinimized.collect { captionPanel.refreshVisibility() }
         }
         lifecycleScope.launch {
             combine(controller.live, snapshotFlow { dialog }, snapshotFlow { micDismissed }) { live, d, dismissed ->
@@ -246,15 +269,18 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         private var view: OverlayRoot? = null
         private var params: WindowManager.LayoutParams? = null
         private var job: Job? = null
+        /** Resting rectangle; for the control panel always the collapsed one, whatever its flyout does to the window. */
         private val barRect = Rect()
         private val iconRect = Rect()
+        private var fitW = 0
+        private var fitH = 0
         private var iconPlaced = false
         private var isMini = false
         private var gestureStart = Rect()
         private var animator: ValueAnimator? = null
 
         val chrome = BarChrome(
-            edges = EDGE_ALL,
+            edges = if (kind == PanelKind.CONTROL) 0 else EDGE_ALL,
             move = { onTap ->
                 Modifier.rawDrag(
                     onStart = ::beginGesture,
@@ -292,7 +318,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
                 y = start.top
             }
             val v = composeView { content(chrome) }
-            if (controller.barSuppressed.value) v.visibility = View.GONE
+            if (shouldHide()) v.visibility = View.GONE
             wm.addView(v, lp)
             view = v
             params = lp
@@ -308,8 +334,28 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             params = null
         }
 
-        fun setVisibility(v: Int) {
-            view?.visibility = v
+        private fun shouldHide() = controller.barSuppressed.value || (kind == PanelKind.CAPTION && controller.barMinimized.value)
+
+        fun refreshVisibility() {
+            view?.visibility = if (shouldHide()) View.GONE else View.VISIBLE
+        }
+
+        /** The control panel's content asks for room: grow to the left of the fixed panel (and back). */
+        fun fit(widthPx: Int, heightPx: Int) {
+            if (kind != PanelKind.CONTROL) return
+            fitW = widthPx
+            fitH = heightPx
+            if (view == null || isMini || animator?.isRunning == true) return
+            applyRect(fitRect())
+        }
+
+        private fun fitRect(): Rect {
+            val c = barRect
+            val h = max(fitH, c.height())
+            val w = max(fitW, c.width())
+            val top = min(c.top, screenH - h).coerceAtLeast(0)
+            val left = (c.right - w).coerceAtLeast(0)
+            return Rect(left, top, c.right, top + h)
         }
 
         fun setKeyboard(on: Boolean) {
@@ -323,7 +369,12 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         }
 
         private fun restoreRects() {
-            val r = PanelLayout.initialRect(spec, savedBounds(), screenW, screenH, density)
+            val r = if (kind == PanelKind.CONTROL) {
+                val caption = PanelLayout.initialRect(PanelLayout.CAPTION, settingsStore.value.captionDock, screenW, screenH, density, bottomInsetPx)
+                PanelLayout.controlRect(savedBounds(), caption, screenW, screenH, density)
+            } else {
+                PanelLayout.initialRect(spec, savedBounds(), screenW, screenH, density, bottomInsetPx)
+            }
             barRect.set(r.left, r.top, r.right, r.bottom)
             val size = (MinimizedIconSize.value * density).toInt()
             val pos = savedIcon()
@@ -353,12 +404,13 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             isMini = target
             val from = currentRect()
             if (target) {
-                barRect.set(from)
+                if (kind != PanelKind.CONTROL) barRect.set(from)
+                val anchor = if (kind == PanelKind.CONTROL) barRect else from
                 if (!iconPlaced) {
                     val size = iconRect.width()
-                    val pad = (BAR_RING_DP * density).toInt()
-                    val x = (from.right - size - pad).coerceIn(0, max(0, screenW - size))
-                    val y = (from.bottom - size).coerceIn(0, max(0, screenH - size))
+                    val pad = if (kind == PanelKind.CONTROL) 0 else (BAR_RING_DP * density).toInt()
+                    val x = (anchor.right - size - pad).coerceIn(0, max(0, screenW - size))
+                    val y = (anchor.bottom - size).coerceIn(0, max(0, screenH - size))
                     iconRect.set(x, y, x + size, y + size)
                 }
             }
@@ -376,6 +428,11 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
                     fun lerp(a: Int, b: Int) = (a + (b - a) * f).roundToInt()
                     applyRect(Rect(lerp(from.left, end.left), lerp(from.top, end.top), lerp(from.right, end.right), lerp(from.bottom, end.bottom)))
                 }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (kind == PanelKind.CONTROL && !isMini && view != null) applyRect(fitRect())
+                    }
+                })
                 start()
             }
         }
@@ -415,6 +472,11 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
                 iconRect.set(rect)
                 iconPlaced = true
                 saveIcon(IconPos(rect.left, rect.top))
+            } else if (kind == PanelKind.CONTROL) {
+                val cw = barRect.width()
+                val ch = barRect.height()
+                barRect.set(rect.right - cw, rect.top, rect.right, rect.top + ch)
+                saveBounds(BarBounds(barRect.left, barRect.top, cw, ch))
             } else {
                 barRect.set(rect)
                 saveBounds(BarBounds(rect.left, rect.top, rect.width(), rect.height()))
@@ -466,11 +528,9 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
     private val actions by lazy {
         BarActions(
             minimize = { controller.setBarMinimized(true) },
-            openMore = { dialog = LiveOverlay.More },
-            openShare = { dialog = LiveOverlay.Share },
             openEnd = { dialog = LiveOverlay.End },
             segmentMenu = { dialog = LiveOverlay.SegmentMenu(it) },
-            wantKeyboard = { captionPanel.setKeyboard(it) },
+            wantKeyboard = { controlPanel.setKeyboard(it) },
         )
     }
 
@@ -485,12 +545,18 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
 
     @Composable
     private fun CaptionRoot(chrome: BarChrome) {
+        val model = rememberLiveUiModel() ?: return
+        CaptionBarContent(model, actions, chrome)
+    }
+
+    @Composable
+    private fun ControlRoot(chrome: BarChrome) {
         val model = rememberLiveUiModel()
         val mini by controller.barMinimized.collectAsStateWithLifecycle()
-        Crossfade(targetState = mini, animationSpec = tween(220), label = "captions") { isMini ->
+        Crossfade(targetState = mini, animationSpec = tween(220), label = "controls") { isMini ->
             when {
                 isMini -> MinimizedIcon(model, chrome, onExpand = { controller.setBarMinimized(false) })
-                model != null -> CaptionBarContent(model, actions, chrome)
+                model != null -> CaptionControlContent(model, actions, chrome, onFit = controlPanel::fit)
             }
         }
     }
@@ -510,6 +576,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         dialogView = null
         startPanel.detach()
         captionPanel.detach()
+        controlPanel.detach()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }

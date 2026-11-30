@@ -128,7 +128,7 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit) {
                 }
                 Section(stringResource(R.string.settings_meeting_defaults)) {
                     Labeled(stringResource(R.string.field_panel_layout)) {
-                        Chip(stringResource(R.string.bar_reset), false, { update { it.copy(captionBar = BarBounds(), captionIcon = IconPos()) } })
+                        Chip(stringResource(R.string.bar_reset), false, { update { it.copy(captionBar = BarBounds(), captionIcon = IconPos(), captionDock = BarBounds(), controlDock = BarBounds(), controlDockIcon = IconPos()) } })
                     }
                     Labeled(stringResource(R.string.field_recognition_lang)) {
                         Lang.entries.forEach { l -> Chip(l.nativeName, s.primaryLang == l, { update { it.copy(primaryLang = l) } }) }
