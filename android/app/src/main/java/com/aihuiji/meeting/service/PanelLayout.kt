@@ -38,18 +38,67 @@ object PanelLayout {
     )
 
     /**
-     * Density the overlay windows lay out and draw with. The mockups are 1920 design dp across the screen; the boss found
-     * that too large on a 10.1" tablet and on the large panel, so the overlay is drawn at 70-80% of that
-     * (never larger than 0.8 of the device density-independent size, never below 0.7 so text stays readable).
+     * Density the overlay windows (start, caption, orb, radial) lay out and draw with.
+     *
+     * The mockups assume a 1920×1080 design dp canvas (4K@320 dpi). Real deployments span ~10" tablets through
+     * 65–98" 4K conference panels, so the overlay scale is continuous and driven by the shorter side in dp,
+     * then soft-capped so the default start window stays within [START_WIDTH_FRAC_MIN, START_WIDTH_FRAC_MAX]
+     * of the screen width. Clamped to [SCALE_MIN, SCALE_MAX] so text stays readable and wall panels never
+     * get an oversized chrome.
      */
-    fun overlayDensity(deviceDensity: Float, screenWidthPx: Int): Float {
-        val design = screenWidthPx / (DESIGN_WIDTH_DP * deviceDensity)
-        return deviceDensity * (OVERLAY_SCALE * design).coerceIn(OVERLAY_SCALE_MIN, OVERLAY_SCALE)
+    fun overlayDensity(deviceDensity: Float, screenWidthPx: Int, screenHeightPx: Int): Float =
+        deviceDensity * overlayScale(deviceDensity, screenWidthPx, screenHeightPx)
+
+    /** Scale multiplier applied on top of the device density (1f = mockup size at that density). */
+    fun overlayScale(deviceDensity: Float, screenWidthPx: Int, screenHeightPx: Int): Float {
+        require(deviceDensity > 0f && screenWidthPx > 0 && screenHeightPx > 0)
+        val widthDp = screenWidthPx / deviceDensity
+        val heightDp = screenHeightPx / deviceDensity
+        val shortestDp = min(widthDp, heightDp)
+        val byShort = scaleForShortestDp(shortestDp)
+        // Soft cap: keep the default start window from spanning more than START_WIDTH_FRAC_MAX of the width.
+        val byWidth = START_WIDTH_FRAC_MAX * widthDp / START.defaultWDp
+        return min(byShort, byWidth).coerceIn(SCALE_MIN, SCALE_MAX)
     }
 
+    /** Piecewise-linear continuous curve: shortest side (dp) → scale. */
+    fun scaleForShortestDp(shortestDp: Float): Float {
+        if (shortestDp <= SCALE_BUCKETS.first().first) return SCALE_BUCKETS.first().second
+        if (shortestDp >= SCALE_BUCKETS.last().first) return SCALE_BUCKETS.last().second
+        for (i in 0 until SCALE_BUCKETS.lastIndex) {
+            val (aDp, aScale) = SCALE_BUCKETS[i]
+            val (bDp, bScale) = SCALE_BUCKETS[i + 1]
+            if (shortestDp in aDp..bDp) {
+                val t = (shortestDp - aDp) / (bDp - aDp)
+                return aScale + t * (bScale - aScale)
+            }
+        }
+        return SCALE_BUCKETS.last().second
+    }
+
+    /** Design canvas width used by the mockups (4K@320 dpi → 1920 dp). */
     const val DESIGN_WIDTH_DP = 1920f
-    const val OVERLAY_SCALE = 0.8f
-    const val OVERLAY_SCALE_MIN = 0.7f
+
+    /** Floor / ceiling for the overlay scale multiplier. */
+    const val SCALE_MIN = 0.45f
+    const val SCALE_MAX = 0.90f
+
+    /** Soft band for the default start window as a fraction of screen width. */
+    const val START_WIDTH_FRAC_MIN = 0.52f
+    const val START_WIDTH_FRAC_MAX = 0.70f
+
+    /**
+     * Shortest-side anchors (dp → scale). Covers ~10" tablets (~800–900) through the design reference
+     * (1080) and large 4K walls (1350–2160+).
+     */
+    val SCALE_BUCKETS: List<Pair<Float, Float>> = listOf(
+        720f to 0.88f,
+        900f to 0.72f,
+        1080f to 0.62f,
+        1350f to 0.52f,
+        1800f to 0.46f,
+        2160f to 0.45f,
+    )
 
     /** 转写中 v5.3c: the control window is the orb alone ; the radial menu grows the window around it. */
     const val ORB_WINDOW_DP = 112

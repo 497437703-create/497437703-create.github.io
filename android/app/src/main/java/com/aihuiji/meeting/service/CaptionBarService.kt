@@ -198,7 +198,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             screenH = real.heightPixels
             bottomInsetPx = (real.heightPixels - resources.displayMetrics.heightPixels).coerceAtLeast(0)
         }
-        density = PanelLayout.overlayDensity(resources.displayMetrics.density, screenW)
+        density = PanelLayout.overlayDensity(resources.displayMetrics.density, screenW, screenH)
 
         lifecycleScope.launch {
             controller.live.map { it != null }.distinctUntilChanged().collect { active ->

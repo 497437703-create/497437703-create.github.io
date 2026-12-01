@@ -116,12 +116,49 @@ class PanelLayoutTest {
     }
 
     @Test
-    fun overlayIsDrawnSmallerThanTheDesignOnEveryScreen() {
-        // 3840 x 2160 panel at 320 dpi: exactly the 0.8 design scale.
-        assertEquals(1.6f, PanelLayout.overlayDensity(2f, 3840), 0.001f)
-        // 1920 px tablet at 240 dpi would shrink below the readable floor: clamped to 0.7.
-        assertEquals(1.05f, PanelLayout.overlayDensity(1.5f, 1920), 0.001f)
-        // Never larger than 0.8 of the device density.
-        assertEquals(0.8f * 3f, PanelLayout.overlayDensity(3f, 9000), 0.001f)
+    fun overlayScalesContinuouslyFromTabletToWallPanel() {
+        // ~10" tablet 1920×1200 @ 240 dpi: shortest 800 dp; width soft-cap wins → ~0.54.
+        assertEquals(0.54f, PanelLayout.overlayScale(1.5f, 1920, 1200), 0.02f)
+        // Design reference 3840×2160 @ 320 dpi: shortest 1080 dp → 0.62.
+        assertEquals(0.62f, PanelLayout.overlayScale(2f, 3840, 2160), 0.001f)
+        assertEquals(1.24f, PanelLayout.overlayDensity(2f, 3840, 2160), 0.002f)
+        // Large 4K wall @ 160 dpi: shortest 2160 dp → floor 0.45.
+        assertEquals(0.45f, PanelLayout.overlayScale(1f, 3840, 2160), 0.001f)
+        // Mid conference panel ~75" 4K @ ~213 dpi (density ≈ 1.33): shortest ≈ 1624 dp → ~0.48.
+        assertEquals(0.483f, PanelLayout.overlayScale(1.33f, 3840, 2160), 0.02f)
+        // Never above SCALE_MAX or below SCALE_MIN.
+        assertTrue(PanelLayout.overlayScale(3f, 9000, 5000) <= PanelLayout.SCALE_MAX + 0.001f)
+        assertTrue(PanelLayout.overlayScale(1f, 3840, 2160) >= PanelLayout.SCALE_MIN - 0.001f)
+    }
+
+    @Test
+    fun shortestSideBucketsAreMonotoneAndLerp() {
+        assertEquals(0.88f, PanelLayout.scaleForShortestDp(720f), 0.001f)
+        assertEquals(0.72f, PanelLayout.scaleForShortestDp(900f), 0.001f)
+        assertEquals(0.62f, PanelLayout.scaleForShortestDp(1080f), 0.001f)
+        assertEquals(0.52f, PanelLayout.scaleForShortestDp(1350f), 0.001f)
+        assertEquals(0.46f, PanelLayout.scaleForShortestDp(1800f), 0.001f)
+        assertEquals(0.45f, PanelLayout.scaleForShortestDp(2160f), 0.001f)
+        // Midpoint between 900 and 1080.
+        assertEquals(0.67f, PanelLayout.scaleForShortestDp(990f), 0.001f)
+        // Outside the anchors clamps to the end buckets.
+        assertEquals(0.88f, PanelLayout.scaleForShortestDp(500f), 0.001f)
+        assertEquals(0.45f, PanelLayout.scaleForShortestDp(4000f), 0.001f)
+        // Larger shortest side → smaller or equal scale.
+        assertTrue(PanelLayout.scaleForShortestDp(800f) > PanelLayout.scaleForShortestDp(1600f))
+    }
+
+    @Test
+    fun defaultStartWindowStaysInsideTheWidthBand() {
+        fun fraction(density: Float, w: Int, h: Int): Float {
+            val s = PanelLayout.overlayScale(density, w, h)
+            val widthDp = w / density
+            return PanelLayout.START.defaultWDp * s / widthDp
+        }
+        // Tablet and design reference stay inside the soft band (or just under the max after the width cap).
+        assertTrue(fraction(1.5f, 1920, 1200) in 0.50f..0.72f)
+        assertTrue(fraction(2f, 3840, 2160) in 0.50f..0.72f)
+        // Wall panel: physically smaller chrome, so the width fraction may drop below the soft min — that is intended.
+        assertTrue(fraction(1f, 3840, 2160) < PanelLayout.START_WIDTH_FRAC_MIN)
     }
 }
