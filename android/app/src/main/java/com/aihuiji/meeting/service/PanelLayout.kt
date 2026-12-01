@@ -102,13 +102,9 @@ object PanelLayout {
     const val PANEL_WIDTH_MIN_DP = 360f
     /** Soft ceiling as a fraction of width (lets 80% through; only blocks absurd &gt;92% targets). */
     const val PANEL_WIDTH_MAX_FRAC = 0.92f
-    /**
-     * Mild 65→98 nudge on large panels only: at most ~5% narrower on the biggest walls so 98" stays near 80%
-     * (0.80 × 0.95 = 0.76). Does not reintroduce the old 36%/800 dp clamps.
-     */
-    const val LARGE_DIAGONAL_NARROW_FLOOR = 0.95f
+    /** Orb true-dp band: raised so the orb stays proportional next to an ~80% panel. */
     const val ORB_TRUE_DP_MIN = 80f
-    const val ORB_TRUE_DP_MAX = 120f
+    const val ORB_TRUE_DP_MAX = 160f
     const val TABLET_DIAGONAL_MAX_IN = 20f
     const val LARGE_DIAGONAL_MIN_IN = 55f
 
@@ -152,23 +148,17 @@ object PanelLayout {
 
     /**
      * Start-window / caption-bar width in true device dp.
-     * Both classes target ~80% of [widthDp] (老板反馈). Large panels may apply a mild (65/diagonal) nudge
-     * floored at [LARGE_DIAGONAL_NARROW_FLOOR] so 86/98" stay near 80%, not the old ~36% band.
-     * When inches are unknown on a 4K@2× panel, diagonal is treated as the 65" reference class.
+     * Both tablet and large screen: exactly [PANEL_WIDTH_FRACTION] (0.80) of [widthDp] (老板：「宽度应该在80%屏宽」).
+     * No 65/diagonal shrink on this width — the requested size is a fraction of the screen, the same on 65–98".
+     * Light clamp only: min [PANEL_WIDTH_MIN_DP], max [PANEL_WIDTH_MAX_FRAC] of width (side margin).
+     * [displayClass] / [diagonalInches] are kept for classification callers; they do not change the width.
      */
     fun panelWidthDp(
         displayClass: DisplayClass,
         widthDp: Float,
         diagonalInches: Float?,
     ): Float {
-        val fraction = when (displayClass) {
-            DisplayClass.TABLET -> PANEL_WIDTH_FRACTION
-            DisplayClass.LARGE_SCREEN -> {
-                val diagonal = diagonalInches ?: REFERENCE_LARGE_DIAGONAL_IN
-                PANEL_WIDTH_FRACTION * (REFERENCE_LARGE_DIAGONAL_IN / diagonal).coerceIn(LARGE_DIAGONAL_NARROW_FLOOR, 1f)
-            }
-        }
-        val target = widthDp * fraction
+        val target = widthDp * PANEL_WIDTH_FRACTION
         val maxDp = widthDp * PANEL_WIDTH_MAX_FRAC
         return target.coerceIn(PANEL_WIDTH_MIN_DP, max(PANEL_WIDTH_MIN_DP, maxDp))
     }

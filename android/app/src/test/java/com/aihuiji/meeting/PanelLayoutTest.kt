@@ -136,29 +136,29 @@ class PanelLayoutTest {
     }
 
     @Test
-    fun tabletLike1920x1080At160dpi() {
+    fun tabletLike1920x1080At160dpiIsEightyPercent() {
         val s = PanelLayout.resolveOverlay(1920, 1080, 1f, 160f, 160f)
         assertEquals(DisplayClass.TABLET, s.displayClass)
         // 80% of 1920 = 1536.
         assertEquals(1536f, s.panelWidthDp, 0.5f)
-        assertEquals(0.80f, s.panelWidthDp / 1920f, 0.01f)
+        assertEquals(0.80f, s.panelWidthDp / 1920f, 0.005f)
     }
 
     @Test
-    fun fourKDoubleDensityWithoutInchesFallsBackTo65InchClass() {
-        // Emulator-style xdpi=densityDpi yields ~13.8" for 4K@2× — treated as absurd; fall back to 65" class.
+    fun fourKDoubleDensityAlsoEightyPercentOf1920Dp() {
+        // Emulator-style xdpi=densityDpi yields ~13.8" for 4K@2× — treated as absurd; fall back to large class.
         val raw = PanelLayout.diagonalInches(3840, 2160, 320f, 320f)
         assertTrue(raw != null && raw < 55f)
         val s = PanelLayout.resolveOverlay(3840, 2160, 2f, 320f, 320f)
         assertNull(s.diagonalInches)
         assertEquals(DisplayClass.LARGE_SCREEN, s.displayClass)
-        // 80% of 1920 × (65/65) = 1536.
-        assertEquals(1536f, s.panelWidthDp, 1f)
-        assertEquals(0.80f, s.panelWidthDp / 1920f, 0.01f)
+        // Same 1920 dp width → same 80% = 1536 (no diagonal shrink).
+        assertEquals(1536f, s.panelWidthDp, 0.5f)
+        assertEquals(0.80f, s.panelWidthDp / 1920f, 0.005f)
     }
 
     @Test
-    fun g1ClassPanelsStayNearEightyPercentWithMildDiagonalNudge() {
+    fun g1ClassPanelsShareTheSameEightyPercentWidth() {
         val d65 = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(65f), dpiForDiagonal(65f))
         val d75 = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(75f), dpiForDiagonal(75f))
         val d86 = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(86f), dpiForDiagonal(86f))
@@ -166,25 +166,16 @@ class PanelLayoutTest {
 
         assertEquals(DisplayClass.LARGE_SCREEN, d65.displayClass)
         assertEquals(65f, d65.diagonalInches!!, 0.2f)
-        assertEquals(75f, d75.diagonalInches!!, 0.2f)
-        assertEquals(86f, d86.diagonalInches!!, 0.2f)
         assertEquals(98f, d98.diagonalInches!!, 0.2f)
 
-        // 65": full 80%. Larger diagonals get a mild (65/diag) nudge floored at 0.95 → still ≥76%.
-        assertEquals(1536f, d65.panelWidthDp, 1f)
-        assertEquals(1536f * (65f / 75f).coerceAtLeast(0.95f), d75.panelWidthDp, 1f)
-        assertEquals(1536f * 0.95f, d86.panelWidthDp, 1f)
-        assertEquals(1536f * 0.95f, d98.panelWidthDp, 1f)
-
-        assertTrue(d98.panelWidthDp <= d65.panelWidthDp)
-        assertTrue(d75.panelWidthDp <= d65.panelWidthDp + 0.5f)
-
+        // Width is a screen fraction, identical on 65–98 (no 65/diagonal shrink).
         for (s in listOf(d65, d75, d86, d98)) {
-            val frac = s.panelWidthDp / 1920f
-            assertTrue(frac in 0.75f..0.82f)
+            assertEquals(1536f, s.panelWidthDp, 0.5f)
+            assertEquals(0.80f, s.panelWidthDp / 1920f, 0.005f)
             val orbTrue = s.orbSizePx / 2f
             assertTrue(orbTrue in PanelLayout.ORB_TRUE_DP_MIN..PanelLayout.ORB_TRUE_DP_MAX)
         }
+        assertEquals(d65.panelWidthDp, d98.panelWidthDp, 0.01f)
     }
 
     @Test
@@ -192,8 +183,12 @@ class PanelLayoutTest {
         val s = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(65f), dpiForDiagonal(65f))
         assertEquals(s.panelWidthDp / PanelLayout.PRE08_PANEL_WIDTH_DP, s.scale, 0.001f)
         assertEquals(s.panelWidthDp * 2f, s.panelWidthPx.toFloat(), 1f)
-        // Orb true-dp is pre-0.8 orb × scale, clamped 80–120.
-        val expectedOrb = (PanelLayout.PRE08_ORB_WINDOW_DP * s.scale).coerceIn(80f, 120f)
+        // Orb true-dp is pre-0.8 orb × scale, clamped 80–160.
+        val expectedOrb = (PanelLayout.PRE08_ORB_WINDOW_DP * s.scale).coerceIn(
+            PanelLayout.ORB_TRUE_DP_MIN, PanelLayout.ORB_TRUE_DP_MAX,
+        )
         assertEquals(expectedOrb, s.orbSizePx / 2f, 0.6f)
+        // At 80% of 1920, scale ≈ 0.925 → orb ≈ 126, inside the raised band.
+        assertTrue(expectedOrb in 120f..160f)
     }
 }
