@@ -6,7 +6,7 @@ import kotlin.math.min
 
 /**
  * The floating windows: the start control (before a meeting), and during a meeting the opaque caption bar
- * plus the small control panel that floats on the right.
+ * plus the orb (with its radial menu) that floats on the right.
  */
 enum class PanelKind { START, CAPTION, CONTROL }
 
@@ -37,17 +37,24 @@ object PanelLayout {
         maxHFraction = 0.5f, defaultMaxHFraction = 0.5f, centered = false, aboveNavigation = true,
     )
 
-    /** 转写中 v3: control panel that floats on the right; it does not resize, it only moves. */
+    /** 转写中 v5.3c: the control window is the orb alone (halo included); the radial menu grows the window around it. */
+    const val ORB_WINDOW_DP = 136
     val CONTROL = PanelSpec(
-        minWDp = 278, minHDp = 208, defaultWDp = 278, defaultHDp = 208,
+        minWDp = ORB_WINDOW_DP, minHDp = ORB_WINDOW_DP, defaultWDp = ORB_WINDOW_DP, defaultHDp = ORB_WINDOW_DP,
         maxHFraction = 1f, defaultMaxHFraction = 1f, centered = false,
     )
 
-    /** Gap between the caption bar and the navigation bar, and the control panel's margin to the right edge. */
+    /** Room the radial menu (and its status chip) needs around the collapsed orb window. */
+    const val RADIAL_EXT_LEFT_DP = 240
+    const val RADIAL_EXT_TOP_DP = 190
+    const val RADIAL_EXT_BOTTOM_DP = 130
+
+    /** Orb centre sits 92 dp from the right edge and 40% down the display (1920 x 1080 mockup, 1 px = 1 dp). */
+    const val ORB_MARGIN_RIGHT_DP = 24
+    const val ORB_CENTER_Y_FRACTION = 0.4f
+
+    /** Gap between the caption bar and the navigation bar. */
     const val CAPTION_NAV_GAP_DP = 2
-    const val CONTROL_MARGIN_RIGHT_DP = 30
-    const val CONTROL_MARGIN_TOP_DP = 44
-    const val CONTROL_GAP_ABOVE_CAPTION_DP = 20
 
     fun spec(kind: PanelKind) = when (kind) {
         PanelKind.START -> START
@@ -86,23 +93,23 @@ object PanelLayout {
     }
 
     /**
-     * The control panel keeps a fixed size. Unplaced, it sits on the right edge, vertically centred in the
-     * space above the caption bar; placed, only its position is restored.
+     * The orb window keeps a fixed size. Unplaced, it sits at the right edge about 40% down; a saved position is
+     * restored and kept where the radial menu still fits on screen.
      */
-    fun controlRect(saved: BarBounds, caption: PxRect, screenW: Int, screenH: Int, density: Float): PxRect {
-        val w = (CONTROL.defaultWDp * density).toInt()
-        val h = (CONTROL.defaultHDp * density).toInt()
+    fun controlRect(saved: BarBounds, screenW: Int, screenH: Int, density: Float): PxRect {
+        val size = (ORB_WINDOW_DP * density).toInt()
+        val minX = (RADIAL_EXT_LEFT_DP * density).toInt()
+        val minY = (RADIAL_EXT_TOP_DP * density).toInt()
+        val maxY = max(minY, screenH - size - (RADIAL_EXT_BOTTOM_DP * density).toInt())
         val x: Int
         val y: Int
-        if (saved.isSet) {
-            x = saved.x.coerceIn(0, max(0, screenW - w))
-            y = saved.y.coerceIn(0, max(0, screenH - h))
+        if (saved.isSet && saved.w == size) {
+            x = saved.x.coerceIn(min(minX, max(0, screenW - size)), max(0, screenW - size))
+            y = saved.y.coerceIn(minY, maxY)
         } else {
-            val top = (CONTROL_MARGIN_TOP_DP * density).toInt()
-            val bottom = caption.top - (CONTROL_GAP_ABOVE_CAPTION_DP * density).toInt()
-            x = screenW - (CONTROL_MARGIN_RIGHT_DP * density).toInt() - w
-            y = (top + max(0, (bottom - top - h) / 2)).coerceIn(0, max(0, screenH - h))
+            x = screenW - (ORB_MARGIN_RIGHT_DP * density).toInt() - size
+            y = ((screenH * ORB_CENTER_Y_FRACTION).toInt() - size / 2).coerceIn(minY, maxY)
         }
-        return PxRect(x, y, x + w, y + h)
+        return PxRect(x, y, x + size, y + size)
     }
 }

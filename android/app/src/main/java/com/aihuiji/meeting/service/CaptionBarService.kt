@@ -84,8 +84,9 @@ import kotlin.math.roundToInt
 /**
  * Independent floating windows, each with its own geometry, drag, resize, minimise state and saved place:
  *  - the start window (before a meeting): the start control, language / font, records and settings;
- *  - during a meeting (转写中 v3): the opaque caption bar docked above the navigation bar, and a small control
- *    panel floating on the right whose 更多 flyout opens to the left.
+ *  - during a meeting (转写中 v5.3c): the opaque caption bar docked above the navigation bar, and the orb floating
+ *    on the right whose radial menu (暂停 / 语言 / 标准字号 / 最小化 / 关闭) fans out to the left; minimising hides
+ *    the caption bar and leaves only the orb.
  * They are separate [WindowManager] views, so moving, resizing or minimising one never touches the other.
  * Neither window takes focus, so every touch outside them reaches the app below.
  */
@@ -274,6 +275,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         private val iconRect = Rect()
         private var fitW = 0
         private var fitH = 0
+        private var fitTop = 0
         private var iconPlaced = false
         private var isMini = false
         private var gestureStart = Rect()
@@ -340,12 +342,13 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             view?.visibility = if (shouldHide()) View.GONE else View.VISIBLE
         }
 
-        /** The control panel's content asks for room: grow to the left of the fixed panel (and back). */
-        fun fit(widthPx: Int, heightPx: Int) {
+        /** The orb's content asks for room: grow around the fixed orb window, to its left and above / below (and back). */
+        fun fit(widthPx: Int, heightPx: Int, topExtPx: Int) {
             if (kind != PanelKind.CONTROL) return
             fitW = widthPx
             fitH = heightPx
-            if (view == null || isMini || animator?.isRunning == true) return
+            fitTop = topExtPx
+            if (view == null) return
             applyRect(fitRect())
         }
 
@@ -353,9 +356,8 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             val c = barRect
             val h = max(fitH, c.height())
             val w = max(fitW, c.width())
-            val top = min(c.top, screenH - h).coerceAtLeast(0)
-            val left = (c.right - w).coerceAtLeast(0)
-            return Rect(left, top, c.right, top + h)
+            val top = c.top - fitTop
+            return Rect(c.right - w, top, c.right, top + h)
         }
 
         fun setKeyboard(on: Boolean) {
@@ -370,8 +372,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
 
         private fun restoreRects() {
             val r = if (kind == PanelKind.CONTROL) {
-                val caption = PanelLayout.initialRect(PanelLayout.CAPTION, settingsStore.value.captionDock, screenW, screenH, density, bottomInsetPx)
-                PanelLayout.controlRect(savedBounds(), caption, screenW, screenH, density)
+                PanelLayout.controlRect(savedBounds(), screenW, screenH, density)
             } else {
                 PanelLayout.initialRect(spec, savedBounds(), screenW, screenH, density, bottomInsetPx)
             }
@@ -381,7 +382,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             iconPlaced = pos.isSet
             val ix = (if (pos.isSet) pos.x else barRect.right - size - (BAR_RING_DP * density).toInt()).coerceIn(0, max(0, screenW - size))
             val iy = (if (pos.isSet) pos.y else barRect.bottom - size).coerceIn(0, max(0, screenH - size))
-            iconRect.set(ix, iy, ix + size, iy + size)
+            if (kind == PanelKind.CONTROL) iconRect.set(barRect) else iconRect.set(ix, iy, ix + size, iy + size)
         }
 
         private fun currentRect(): Rect {
@@ -402,15 +403,18 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         private fun applyMinimized(target: Boolean) {
             if (target == isMini || view == null) return
             isMini = target
+            if (kind == PanelKind.CONTROL) {
+                applyRect(fitRect())
+                return
+            }
             val from = currentRect()
             if (target) {
-                if (kind != PanelKind.CONTROL) barRect.set(from)
-                val anchor = if (kind == PanelKind.CONTROL) barRect else from
+                barRect.set(from)
                 if (!iconPlaced) {
                     val size = iconRect.width()
-                    val pad = if (kind == PanelKind.CONTROL) 0 else (BAR_RING_DP * density).toInt()
-                    val x = (anchor.right - size - pad).coerceIn(0, max(0, screenW - size))
-                    val y = (anchor.bottom - size).coerceIn(0, max(0, screenH - size))
+                    val pad = (BAR_RING_DP * density).toInt()
+                    val x = (from.right - size - pad).coerceIn(0, max(0, screenW - size))
+                    val y = (from.bottom - size).coerceIn(0, max(0, screenH - size))
                     iconRect.set(x, y, x + size, y + size)
                 }
             }
@@ -428,11 +432,6 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
                     fun lerp(a: Int, b: Int) = (a + (b - a) * f).roundToInt()
                     applyRect(Rect(lerp(from.left, end.left), lerp(from.top, end.top), lerp(from.right, end.right), lerp(from.bottom, end.bottom)))
                 }
-                addListener(object : android.animation.AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: android.animation.Animator) {
-                        if (kind == PanelKind.CONTROL && !isMini && view != null) applyRect(fitRect())
-                    }
-                })
                 start()
             }
         }
@@ -444,6 +443,19 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
 
         private fun dragMove(dx: Float, dy: Float) {
             val s = gestureStart
+            if (kind == PanelKind.CONTROL) {
+                val cw = barRect.width()
+                val ch = barRect.height()
+                val minX = (PanelLayout.RADIAL_EXT_LEFT_DP * density).toInt()
+                val minY = (PanelLayout.RADIAL_EXT_TOP_DP * density).toInt()
+                val maxY = max(minY, screenH - ch - (PanelLayout.RADIAL_EXT_BOTTOM_DP * density).toInt())
+                val orbLeft = (s.right - cw + dx).roundToInt().coerceIn(min(minX, max(0, screenW - cw)), max(0, screenW - cw))
+                val orbTop = (s.top + fitTop + dy).roundToInt().coerceIn(minY, maxY)
+                val right = orbLeft + cw
+                val top = orbTop - fitTop
+                applyRect(Rect(right - s.width(), top, right, top + s.height()))
+                return
+            }
             val x = (s.left + dx).roundToInt().coerceIn(0, max(0, screenW - s.width()))
             val y = (s.top + dy).roundToInt().coerceIn(0, max(0, screenH - s.height()))
             applyRect(Rect(x, y, x + s.width(), y + s.height()))
@@ -468,15 +480,15 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
 
         private fun endGesture() {
             val rect = currentRect()
-            if (isMini) {
+            if (kind == PanelKind.CONTROL) {
+                val cw = barRect.width()
+                val ch = barRect.height()
+                barRect.set(rect.right - cw, rect.top + fitTop, rect.right, rect.top + fitTop + ch)
+                saveBounds(BarBounds(barRect.left, barRect.top, cw, ch))
+            } else if (isMini) {
                 iconRect.set(rect)
                 iconPlaced = true
                 saveIcon(IconPos(rect.left, rect.top))
-            } else if (kind == PanelKind.CONTROL) {
-                val cw = barRect.width()
-                val ch = barRect.height()
-                barRect.set(rect.right - cw, rect.top, rect.right, rect.top + ch)
-                saveBounds(BarBounds(barRect.left, barRect.top, cw, ch))
             } else {
                 barRect.set(rect)
                 saveBounds(BarBounds(rect.left, rect.top, rect.width(), rect.height()))
@@ -553,12 +565,14 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
     private fun ControlRoot(chrome: BarChrome) {
         val model = rememberLiveUiModel()
         val mini by controller.barMinimized.collectAsStateWithLifecycle()
-        Crossfade(targetState = mini, animationSpec = tween(220), label = "controls") { isMini ->
-            when {
-                isMini -> MinimizedIcon(model, chrome, onExpand = { controller.setBarMinimized(false) })
-                model != null -> CaptionControlContent(model, actions, chrome, onFit = controlPanel::fit)
-            }
-        }
+        CaptionControlContent(
+            model = model,
+            actions = actions,
+            chrome = chrome,
+            minimized = mini,
+            onRestore = { controller.setBarMinimized(false) },
+            onFit = controlPanel::fit,
+        )
     }
 
     @Composable

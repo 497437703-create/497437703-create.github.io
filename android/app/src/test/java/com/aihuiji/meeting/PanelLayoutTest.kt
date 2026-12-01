@@ -44,25 +44,29 @@ class PanelLayoutTest {
     }
 
     @Test
-    fun controlPanelFloatsOnTheRightAboveTheCaptionBar() {
-        val bar = PanelLayout.initialRect(PanelLayout.CAPTION, BarBounds(), w, h, d, bottomInsetPx = 120)
-        val panel = PanelLayout.controlRect(BarBounds(), bar, w, h, d)
-        assertEquals(278 * 2, panel.width)
-        assertEquals(208 * 2, panel.height)
-        assertEquals(w - PanelLayout.CONTROL_MARGIN_RIGHT_DP * 2, panel.right)
-        assertTrue(panel.bottom <= bar.top - PanelLayout.CONTROL_GAP_ABOVE_CAPTION_DP * 2)
-        assertTrue(panel.top >= PanelLayout.CONTROL_MARGIN_TOP_DP * 2)
+    fun orbWindowSitsAtTheRightEdgeAndTheRadialMenuFitsAroundIt() {
+        val orb = PanelLayout.controlRect(BarBounds(), w, h, d)
+        assertEquals(PanelLayout.ORB_WINDOW_DP * 2, orb.width)
+        assertEquals(PanelLayout.ORB_WINDOW_DP * 2, orb.height)
+        assertEquals(w - PanelLayout.ORB_MARGIN_RIGHT_DP * 2, orb.right)
+        assertTrue(orb.left >= PanelLayout.RADIAL_EXT_LEFT_DP * 2)
+        assertTrue(orb.top >= PanelLayout.RADIAL_EXT_TOP_DP * 2)
+        assertTrue(orb.bottom + PanelLayout.RADIAL_EXT_BOTTOM_DP * 2 <= h)
     }
 
     @Test
-    fun controlPanelRestoresOnlyItsPositionAndStaysOnScreen() {
-        val bar = PanelLayout.initialRect(PanelLayout.CAPTION, BarBounds(), w, h, d)
-        val moved = PanelLayout.controlRect(BarBounds(200, 300, 99, 99), bar, w, h, d)
-        assertEquals(200, moved.left)
-        assertEquals(300, moved.top)
-        assertEquals(278 * 2, moved.width)
-        val off = PanelLayout.controlRect(BarBounds(w, h, 99, 99), bar, w, h, d)
-        assertTrue(off.right <= w && off.bottom <= h)
+    fun orbRestoresItsPositionKeepsRoomForTheMenuAndIgnoresTheOldPanelShape() {
+        val size = PanelLayout.ORB_WINDOW_DP * 2
+        val moved = PanelLayout.controlRect(BarBounds(1200, 900, size, size), w, h, d)
+        assertEquals(1200, moved.left)
+        assertEquals(900, moved.top)
+        val corner = PanelLayout.controlRect(BarBounds(0, 0, size, size), w, h, d)
+        assertEquals(PanelLayout.RADIAL_EXT_LEFT_DP * 2, corner.left)
+        assertEquals(PanelLayout.RADIAL_EXT_TOP_DP * 2, corner.top)
+        val off = PanelLayout.controlRect(BarBounds(w, h, size, size), w, h, d)
+        assertTrue(off.right <= w && off.bottom + PanelLayout.RADIAL_EXT_BOTTOM_DP * 2 <= h)
+        val old = PanelLayout.controlRect(BarBounds(200, 300, 278 * 2, 208 * 2), w, h, d)
+        assertEquals(w - PanelLayout.ORB_MARGIN_RIGHT_DP * 2, old.right)
     }
 
     @Test
