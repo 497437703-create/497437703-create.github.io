@@ -48,6 +48,7 @@ import com.aihuiji.meeting.ui.meeting.BarActions
 import com.aihuiji.meeting.ui.meeting.BarChrome
 import com.aihuiji.meeting.ui.meeting.CaptionBarContent
 import com.aihuiji.meeting.ui.meeting.CaptionControlContent
+import com.aihuiji.meeting.ui.meeting.LocalOrbWindowDp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aihuiji.meeting.ui.meeting.EDGE_ALL
 import com.aihuiji.meeting.ui.meeting.IdleActions
@@ -108,6 +109,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
     private var screenW = 0
     private var screenH = 0
     private var density = 1f
+    private var sizing = PanelLayout.resolveOverlay(1920, 1080, 1f, 160f, 160f)
     private var bottomInsetPx = 0
     private var started = false
     private var meetingSeen = false
@@ -198,7 +200,9 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             screenH = real.heightPixels
             bottomInsetPx = (real.heightPixels - resources.displayMetrics.heightPixels).coerceAtLeast(0)
         }
-        density = PanelLayout.overlayDensity(resources.displayMetrics.density, screenW, screenH)
+        val metrics = resources.displayMetrics
+        sizing = PanelLayout.resolveOverlay(screenW, screenH, metrics.density, metrics.xdpi, metrics.ydpi)
+        density = sizing.overlayDensity
 
         lifecycleScope.launch {
             controller.live.map { it != null }.distinctUntilChanged().collect { active ->
@@ -249,7 +253,10 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             ComposeView(context).apply {
                 setContent {
                     val base = LocalDensity.current
-                    CompositionLocalProvider(LocalDensity provides Density(density, base.fontScale)) {
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(density, base.fontScale),
+                        LocalOrbWindowDp provides sizing.orbWindowOverlayDp,
+                    ) {
                         AiHuijiTheme { content() }
                     }
                 }
@@ -393,9 +400,12 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
 
         private fun restoreRects() {
             val r = if (kind == PanelKind.CONTROL) {
-                PanelLayout.controlRect(savedBounds(), screenW, screenH, density)
+                PanelLayout.controlRect(savedBounds(), screenW, screenH, density, sizing.orbWindowOverlayDp)
             } else {
-                PanelLayout.initialRect(spec, savedBounds(), screenW, screenH, density, bottomInsetPx)
+                PanelLayout.initialRect(
+                    spec, savedBounds(), screenW, screenH, density, bottomInsetPx,
+                    panelWidthPx = if (kind == PanelKind.START || kind == PanelKind.CAPTION) sizing.panelWidthPx else null,
+                )
             }
             barRect.set(r.left, r.top, r.right, r.bottom)
             val size = (MinimizedIconSize.value * density).toInt()

@@ -1,8 +1,10 @@
 package com.aihuiji.meeting.service
 
 import com.aihuiji.meeting.core.model.BarBounds
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * The floating windows: the start control (before a meeting), and during a meeting the opaque caption bar
@@ -28,79 +30,51 @@ data class PanelSpec(
     val aboveNavigation: Boolean = false,
 )
 
-object PanelLayout {
-    val START = PanelSpec(minWDp = 720, minHDp = 260, defaultWDp = 1660, defaultHDp = 320, maxHFraction = 0.85f, defaultMaxHFraction = 0.42f, centered = false)
+/** Tablet (< ~20") vs large conference panel (>= ~55" or a 4K@2× fallback treated as the 65" class). */
+enum class DisplayClass { TABLET, LARGE_SCREEN }
 
-    /** 转写中 v3: 1610 × 187 caption bar (1920 × 1080 mockup, 1 mockup px = 1 dp on a 320 dpi 3840 × 2160 panel). */
+/**
+ * Resolved overlay sizes for one display. [overlayDensity] is what Compose and most window math use
+ * (device density × [scale]); [panelWidthPx] / [orbSizePx] are the true pixel sizes of the chrome.
+ */
+data class OverlaySizing(
+    val displayClass: DisplayClass,
+    val diagonalInches: Float?,
+    val widthDp: Float,
+    val heightDp: Float,
+    /** True-device-dp width of the start window and caption bar. */
+    val panelWidthDp: Float,
+    val panelWidthPx: Int,
+    /** Uniform scale vs the pre-0.8 design panel width ([PanelLayout.PRE08_PANEL_WIDTH_DP]). */
+    val scale: Float,
+    /** Density fed to overlay ComposeViews and to most layout math (= deviceDensity × scale). */
+    val overlayDensity: Float,
+    /** Orb window size in overlay-dp (divide into [overlayDensity] for px). */
+    val orbWindowOverlayDp: Float,
+    /** Orb window size in pixels (true-device-dp orb, clamped 80–120). */
+    val orbSizePx: Int,
+)
+
+object PanelLayout {
+    /**
+     * Pre-0.8 design defaults (mockup 1920×1080 dp). Adaptive sizing scales these down so the floating
+     * panel lands near the design 560 dp band (clamped) on tablets and 65–98" walls.
+     */
+    const val PRE08_PANEL_WIDTH_DP = 1660f
+    const val PRE08_ORB_WINDOW_DP = 136f
+
+    val START = PanelSpec(
+        minWDp = 360, minHDp = 200, defaultWDp = PRE08_PANEL_WIDTH_DP.toInt(), defaultHDp = 320,
+        maxHFraction = 0.85f, defaultMaxHFraction = 0.42f, centered = false,
+    )
+
+    /** 转写中 v3 content style; width follows the same adaptive panel width as the start window. */
     val CAPTION = PanelSpec(
-        minWDp = 640, minHDp = 130, defaultWDp = 1610, defaultHDp = 187,
+        minWDp = 360, minHDp = 130, defaultWDp = PRE08_PANEL_WIDTH_DP.toInt(), defaultHDp = 187,
         maxHFraction = 0.5f, defaultMaxHFraction = 0.5f, centered = false, aboveNavigation = true,
     )
 
-    /**
-     * Density the overlay windows (start, caption, orb, radial) lay out and draw with.
-     *
-     * The mockups assume a 1920×1080 design dp canvas (4K@320 dpi). Real deployments span ~10" tablets through
-     * 65–98" 4K conference panels, so the overlay scale is continuous and driven by the shorter side in dp,
-     * then soft-capped so the default start window stays within [START_WIDTH_FRAC_MIN, START_WIDTH_FRAC_MAX]
-     * of the screen width. Clamped to [SCALE_MIN, SCALE_MAX] so text stays readable and wall panels never
-     * get an oversized chrome.
-     */
-    fun overlayDensity(deviceDensity: Float, screenWidthPx: Int, screenHeightPx: Int): Float =
-        deviceDensity * overlayScale(deviceDensity, screenWidthPx, screenHeightPx)
-
-    /** Scale multiplier applied on top of the device density (1f = mockup size at that density). */
-    fun overlayScale(deviceDensity: Float, screenWidthPx: Int, screenHeightPx: Int): Float {
-        require(deviceDensity > 0f && screenWidthPx > 0 && screenHeightPx > 0)
-        val widthDp = screenWidthPx / deviceDensity
-        val heightDp = screenHeightPx / deviceDensity
-        val shortestDp = min(widthDp, heightDp)
-        val byShort = scaleForShortestDp(shortestDp)
-        // Soft cap: keep the default start window from spanning more than START_WIDTH_FRAC_MAX of the width.
-        val byWidth = START_WIDTH_FRAC_MAX * widthDp / START.defaultWDp
-        return min(byShort, byWidth).coerceIn(SCALE_MIN, SCALE_MAX)
-    }
-
-    /** Piecewise-linear continuous curve: shortest side (dp) → scale. */
-    fun scaleForShortestDp(shortestDp: Float): Float {
-        if (shortestDp <= SCALE_BUCKETS.first().first) return SCALE_BUCKETS.first().second
-        if (shortestDp >= SCALE_BUCKETS.last().first) return SCALE_BUCKETS.last().second
-        for (i in 0 until SCALE_BUCKETS.lastIndex) {
-            val (aDp, aScale) = SCALE_BUCKETS[i]
-            val (bDp, bScale) = SCALE_BUCKETS[i + 1]
-            if (shortestDp in aDp..bDp) {
-                val t = (shortestDp - aDp) / (bDp - aDp)
-                return aScale + t * (bScale - aScale)
-            }
-        }
-        return SCALE_BUCKETS.last().second
-    }
-
-    /** Design canvas width used by the mockups (4K@320 dpi → 1920 dp). */
-    const val DESIGN_WIDTH_DP = 1920f
-
-    /** Floor / ceiling for the overlay scale multiplier. */
-    const val SCALE_MIN = 0.45f
-    const val SCALE_MAX = 0.90f
-
-    /** Soft band for the default start window as a fraction of screen width. */
-    const val START_WIDTH_FRAC_MIN = 0.52f
-    const val START_WIDTH_FRAC_MAX = 0.70f
-
-    /**
-     * Shortest-side anchors (dp → scale). Covers ~10" tablets (~800–900) through the design reference
-     * (1080) and large 4K walls (1350–2160+).
-     */
-    val SCALE_BUCKETS: List<Pair<Float, Float>> = listOf(
-        720f to 0.88f,
-        900f to 0.72f,
-        1080f to 0.62f,
-        1350f to 0.52f,
-        1800f to 0.46f,
-        2160f to 0.45f,
-    )
-
-    /** 转写中 v5.3c: the control window is the orb alone ; the radial menu grows the window around it. */
+    /** Fallback orb constant when sizing has not been resolved yet; runtime uses [OverlaySizing.orbWindowOverlayDp]. */
     const val ORB_WINDOW_DP = 112
     val CONTROL = PanelSpec(
         minWDp = ORB_WINDOW_DP, minHDp = ORB_WINDOW_DP, defaultWDp = ORB_WINDOW_DP, defaultHDp = ORB_WINDOW_DP,
@@ -112,12 +86,26 @@ object PanelLayout {
     const val RADIAL_EXT_TOP_DP = 190
     const val RADIAL_EXT_BOTTOM_DP = 130
 
-    /** Orb centre sits 92 dp from the right edge and 40% down the display (1920 x 1080 mockup, 1 px = 1 dp). */
+    /** Orb centre sits near the right edge and 40% down the display. */
     const val ORB_MARGIN_RIGHT_DP = 24
     const val ORB_CENTER_Y_FRACTION = 0.4f
 
     /** Gap between the caption bar and the navigation bar. */
     const val CAPTION_NAV_GAP_DP = 2
+
+    const val DESIGN_WIDTH_DP = 1920f
+    const val REFERENCE_LARGE_DIAGONAL_IN = 65f
+
+    const val TABLET_WIDTH_FRACTION = 0.50f
+    const val LARGE_WIDTH_FRACTION = 0.36f
+    const val TABLET_WIDTH_MIN_DP = 360f
+    const val TABLET_WIDTH_MAX_DP = 640f
+    const val LARGE_WIDTH_MIN_DP = 480f
+    const val LARGE_WIDTH_MAX_DP = 800f
+    const val ORB_TRUE_DP_MIN = 80f
+    const val ORB_TRUE_DP_MAX = 120f
+    const val TABLET_DIAGONAL_MAX_IN = 20f
+    const val LARGE_DIAGONAL_MIN_IN = 55f
 
     fun spec(kind: PanelKind) = when (kind) {
         PanelKind.START -> START
@@ -132,7 +120,99 @@ object PanelLayout {
     fun windows(meetingActive: Boolean): Set<PanelKind> =
         if (meetingActive) setOf(PanelKind.CAPTION, PanelKind.CONTROL) else setOf(PanelKind.START)
 
-    fun initialRect(spec: PanelSpec, saved: BarBounds, screenW: Int, screenH: Int, density: Float, bottomInsetPx: Int = 0): PxRect {
+    /**
+     * Physical diagonal in inches from the display's reported dpi. Returns null when xdpi/ydpi are missing
+     * or absurd (G1-class panels all report the same 1920×1080 dp, so inches are required to tell 65" from 98").
+     */
+    fun diagonalInches(widthPx: Int, heightPx: Int, xdpi: Float, ydpi: Float): Float? {
+        if (xdpi !in DPI_SANE || ydpi !in DPI_SANE) return null
+        val inches = hypot(widthPx / xdpi, heightPx / ydpi)
+        return inches.takeIf { it in DIAGONAL_SANE }
+    }
+
+    private val DPI_SANE = 20f..800f
+    private val DIAGONAL_SANE = 5f..120f
+
+    /** True when the panel is a 3840×2160 (or rotated) surface at about 2× density — the G1-class 65" fallback. */
+    fun isFourKDoubleDensity(widthPx: Int, heightPx: Int, density: Float): Boolean {
+        val landscape = max(widthPx, heightPx) >= 3800 && min(widthPx, heightPx) >= 2100
+        return landscape && density in 1.7f..2.5f
+    }
+
+    fun displayClass(diagonalInches: Float?, widthPx: Int, heightPx: Int, density: Float): DisplayClass {
+        val large = (diagonalInches != null && diagonalInches >= LARGE_DIAGONAL_MIN_IN) ||
+            (diagonalInches == null && isFourKDoubleDensity(widthPx, heightPx, density))
+        return if (large) DisplayClass.LARGE_SCREEN else DisplayClass.TABLET
+    }
+
+    /**
+     * Start-window / caption-bar width in true device dp.
+     * Tablet: 50% of width, clamp 360–640. Large: 36% of width × (65 / diagonal), clamp 480–800.
+     * When inches are unknown on a 4K@2× panel, diagonal is treated as the 65" reference class.
+     */
+    fun panelWidthDp(
+        displayClass: DisplayClass,
+        widthDp: Float,
+        diagonalInches: Float?,
+    ): Float {
+        return when (displayClass) {
+            DisplayClass.TABLET -> (widthDp * TABLET_WIDTH_FRACTION).coerceIn(TABLET_WIDTH_MIN_DP, TABLET_WIDTH_MAX_DP)
+            DisplayClass.LARGE_SCREEN -> {
+                val diagonal = diagonalInches ?: REFERENCE_LARGE_DIAGONAL_IN
+                val scaled = widthDp * LARGE_WIDTH_FRACTION * (REFERENCE_LARGE_DIAGONAL_IN / diagonal)
+                scaled.coerceIn(LARGE_WIDTH_MIN_DP, LARGE_WIDTH_MAX_DP)
+            }
+        }
+    }
+
+    /**
+     * Full adaptive overlay metrics for one display. Prefer real [xdpi]/[ydpi]; when those are unusable on a
+     * 4K@2× surface the panel is treated as the 65" class so 65/75/86/98 still diverge once inches are known.
+     */
+    fun resolveOverlay(
+        widthPx: Int,
+        heightPx: Int,
+        density: Float,
+        xdpi: Float,
+        ydpi: Float,
+    ): OverlaySizing {
+        require(widthPx > 0 && heightPx > 0 && density > 0f)
+        val widthDp = widthPx / density
+        val heightDp = heightPx / density
+        // Emulators often set xdpi = densityDpi; a 4K@2× surface that then reports <55" is not a real wall panel.
+        val rawDiagonal = diagonalInches(widthPx, heightPx, xdpi, ydpi)
+        val diagonal = if (rawDiagonal != null && isFourKDoubleDensity(widthPx, heightPx, density) &&
+            rawDiagonal < LARGE_DIAGONAL_MIN_IN
+        ) null else rawDiagonal
+        val klass = displayClass(diagonal, widthPx, heightPx, density)
+        val panelDp = panelWidthDp(klass, widthDp, diagonal)
+        val scale = (panelDp / PRE08_PANEL_WIDTH_DP).coerceAtLeast(0.01f)
+        val overlayDensity = density * scale
+        val orbTrueDp = (PRE08_ORB_WINDOW_DP * scale).coerceIn(ORB_TRUE_DP_MIN, ORB_TRUE_DP_MAX)
+        val orbOverlayDp = orbTrueDp / scale
+        return OverlaySizing(
+            displayClass = klass,
+            diagonalInches = diagonal,
+            widthDp = widthDp,
+            heightDp = heightDp,
+            panelWidthDp = panelDp,
+            panelWidthPx = (panelDp * density).roundToInt(),
+            scale = scale,
+            overlayDensity = overlayDensity,
+            orbWindowOverlayDp = orbOverlayDp,
+            orbSizePx = (orbTrueDp * density).roundToInt(),
+        )
+    }
+
+    fun initialRect(
+        spec: PanelSpec,
+        saved: BarBounds,
+        screenW: Int,
+        screenH: Int,
+        density: Float,
+        bottomInsetPx: Int = 0,
+        panelWidthPx: Int? = null,
+    ): PxRect {
         val minW = (spec.minWDp * density).toInt()
         val minH = (spec.minHDp * density).toInt()
         val maxH = (screenH * spec.maxHFraction).toInt()
@@ -146,7 +226,8 @@ object PanelLayout {
             x = saved.x.coerceIn(0, max(0, screenW - w))
             y = saved.y.coerceIn(0, max(0, screenH - h))
         } else {
-            w = min((spec.defaultWDp * density).toInt(), (screenW * 0.9f).toInt())
+            val targetW = panelWidthPx ?: (spec.defaultWDp * density).toInt()
+            w = min(targetW, (screenW * 0.9f).toInt())
             h = min((spec.defaultHDp * density).toInt(), (screenH * spec.defaultMaxHFraction).toInt())
             x = (screenW - w) / 2
             val floor = if (spec.aboveNavigation) screenH - bottomInsetPx - (CAPTION_NAV_GAP_DP * density).toInt() else screenH
@@ -159,8 +240,14 @@ object PanelLayout {
      * The orb window keeps a fixed size. Unplaced, it sits at the right edge about 40% down; a saved position is
      * restored and kept where the radial menu still fits on screen.
      */
-    fun controlRect(saved: BarBounds, screenW: Int, screenH: Int, density: Float): PxRect {
-        val size = (ORB_WINDOW_DP * density).toInt()
+    fun controlRect(
+        saved: BarBounds,
+        screenW: Int,
+        screenH: Int,
+        density: Float,
+        orbWindowDp: Float = ORB_WINDOW_DP.toFloat(),
+    ): PxRect {
+        val size = (orbWindowDp * density).roundToInt().coerceAtLeast(1)
         val minX = (RADIAL_EXT_LEFT_DP * density).toInt()
         val minY = (RADIAL_EXT_TOP_DP * density).toInt()
         val maxY = max(minY, screenH - size - (RADIAL_EXT_BOTTOM_DP * density).toInt())

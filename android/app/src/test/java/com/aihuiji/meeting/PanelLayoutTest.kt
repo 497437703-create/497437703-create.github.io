@@ -5,12 +5,15 @@ import com.aihuiji.meeting.core.model.BarBounds
 import com.aihuiji.meeting.core.model.ProfileKind
 import com.aihuiji.meeting.core.model.SecretSlot
 import com.aihuiji.meeting.core.model.ServerProfile
+import com.aihuiji.meeting.service.DisplayClass
 import com.aihuiji.meeting.service.PanelKind
 import com.aihuiji.meeting.service.PanelLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.hypot
 
 class PanelLayoutTest {
     private val w = 3840
@@ -34,10 +37,13 @@ class PanelLayoutTest {
     }
 
     @Test
-    fun captionBarIsTheMockupSizeAndSitsAboveTheNavigationBar() {
+    fun captionBarUsesAdaptivePanelWidthAndSitsAboveTheNavigationBar() {
         val nav = 120
-        val bar = PanelLayout.initialRect(PanelLayout.CAPTION, BarBounds(), w, h, d, bottomInsetPx = nav)
-        assertEquals(1610 * 2, bar.width)
+        val panelPx = 691 * 2
+        val bar = PanelLayout.initialRect(
+            PanelLayout.CAPTION, BarBounds(), w, h, d, bottomInsetPx = nav, panelWidthPx = panelPx,
+        )
+        assertEquals(panelPx, bar.width)
         assertEquals(187 * 2, bar.height)
         assertEquals((w - bar.width) / 2, bar.left)
         assertEquals(h - nav - PanelLayout.CAPTION_NAV_GAP_DP * 2, bar.bottom)
@@ -115,50 +121,80 @@ class PanelLayoutTest {
         assertTrue(!cloud.copy(appId = "").isReady { true })
     }
 
+    /** dpi that makes a 3840×2160 panel report the given diagonal inches. */
+    private fun dpiForDiagonal(inches: Float): Float =
+        hypot(3840.0, 2160.0).toFloat() / inches
+
     @Test
-    fun overlayScalesContinuouslyFromTabletToWallPanel() {
-        // ~10" tablet 1920×1200 @ 240 dpi: shortest 800 dp; width soft-cap wins → ~0.54.
-        assertEquals(0.54f, PanelLayout.overlayScale(1.5f, 1920, 1200), 0.02f)
-        // Design reference 3840×2160 @ 320 dpi: shortest 1080 dp → 0.62.
-        assertEquals(0.62f, PanelLayout.overlayScale(2f, 3840, 2160), 0.001f)
-        assertEquals(1.24f, PanelLayout.overlayDensity(2f, 3840, 2160), 0.002f)
-        // Large 4K wall @ 160 dpi: shortest 2160 dp → floor 0.45.
-        assertEquals(0.45f, PanelLayout.overlayScale(1f, 3840, 2160), 0.001f)
-        // Mid conference panel ~75" 4K @ ~213 dpi (density ≈ 1.33): shortest ≈ 1624 dp → ~0.48.
-        assertEquals(0.483f, PanelLayout.overlayScale(1.33f, 3840, 2160), 0.02f)
-        // Never above SCALE_MAX or below SCALE_MIN.
-        assertTrue(PanelLayout.overlayScale(3f, 9000, 5000) <= PanelLayout.SCALE_MAX + 0.001f)
-        assertTrue(PanelLayout.overlayScale(1f, 3840, 2160) >= PanelLayout.SCALE_MIN - 0.001f)
+    fun tablet101UsesHalfWidthClamped() {
+        // 1920×1200 @ 240 dpi ≈ 10.1" class; widthDp = 1280 → 50% = 640 (at the tablet max clamp).
+        val s = PanelLayout.resolveOverlay(1920, 1200, 1.5f, 240f, 240f)
+        assertEquals(DisplayClass.TABLET, s.displayClass)
+        assertEquals(640f, s.panelWidthDp, 0.5f)
+        assertTrue(s.panelWidthDp in PanelLayout.TABLET_WIDTH_MIN_DP..PanelLayout.TABLET_WIDTH_MAX_DP)
+        assertTrue(s.orbSizePx / 1.5f in PanelLayout.ORB_TRUE_DP_MIN..PanelLayout.ORB_TRUE_DP_MAX)
     }
 
     @Test
-    fun shortestSideBucketsAreMonotoneAndLerp() {
-        assertEquals(0.88f, PanelLayout.scaleForShortestDp(720f), 0.001f)
-        assertEquals(0.72f, PanelLayout.scaleForShortestDp(900f), 0.001f)
-        assertEquals(0.62f, PanelLayout.scaleForShortestDp(1080f), 0.001f)
-        assertEquals(0.52f, PanelLayout.scaleForShortestDp(1350f), 0.001f)
-        assertEquals(0.46f, PanelLayout.scaleForShortestDp(1800f), 0.001f)
-        assertEquals(0.45f, PanelLayout.scaleForShortestDp(2160f), 0.001f)
-        // Midpoint between 900 and 1080.
-        assertEquals(0.67f, PanelLayout.scaleForShortestDp(990f), 0.001f)
-        // Outside the anchors clamps to the end buckets.
-        assertEquals(0.88f, PanelLayout.scaleForShortestDp(500f), 0.001f)
-        assertEquals(0.45f, PanelLayout.scaleForShortestDp(4000f), 0.001f)
-        // Larger shortest side → smaller or equal scale.
-        assertTrue(PanelLayout.scaleForShortestDp(800f) > PanelLayout.scaleForShortestDp(1600f))
+    fun tabletLike1920x1080At160dpi() {
+        val s = PanelLayout.resolveOverlay(1920, 1080, 1f, 160f, 160f)
+        assertEquals(DisplayClass.TABLET, s.displayClass)
+        // 50% of 1920 = 960 → clamp to 640.
+        assertEquals(640f, s.panelWidthDp, 0.5f)
+        assertTrue(s.panelWidthDp in 360f..640f)
     }
 
     @Test
-    fun defaultStartWindowStaysInsideTheWidthBand() {
-        fun fraction(density: Float, w: Int, h: Int): Float {
-            val s = PanelLayout.overlayScale(density, w, h)
-            val widthDp = w / density
-            return PanelLayout.START.defaultWDp * s / widthDp
+    fun fourKDoubleDensityWithoutInchesFallsBackTo65InchClass() {
+        // Emulator-style xdpi=densityDpi yields ~13.8" for 4K@2× — treated as absurd; fall back to 65" class.
+        val raw = PanelLayout.diagonalInches(3840, 2160, 320f, 320f)
+        assertTrue(raw != null && raw < 55f)
+        val s = PanelLayout.resolveOverlay(3840, 2160, 2f, 320f, 320f)
+        assertNull(s.diagonalInches)
+        assertEquals(DisplayClass.LARGE_SCREEN, s.displayClass)
+        // 36% of 1920 × (65/65) = 691.2.
+        assertEquals(691.2f, s.panelWidthDp, 1f)
+        assertTrue(s.panelWidthDp in PanelLayout.LARGE_WIDTH_MIN_DP..PanelLayout.LARGE_WIDTH_MAX_DP)
+    }
+
+    @Test
+    fun g1ClassPanelsShrinkWithDiagonalAndStayInClamp() {
+        val d65 = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(65f), dpiForDiagonal(65f))
+        val d75 = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(75f), dpiForDiagonal(75f))
+        val d86 = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(86f), dpiForDiagonal(86f))
+        val d98 = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(98f), dpiForDiagonal(98f))
+
+        assertEquals(DisplayClass.LARGE_SCREEN, d65.displayClass)
+        assertEquals(65f, d65.diagonalInches!!, 0.2f)
+        assertEquals(75f, d75.diagonalInches!!, 0.2f)
+        assertEquals(86f, d86.diagonalInches!!, 0.2f)
+        assertEquals(98f, d98.diagonalInches!!, 0.2f)
+
+        // 65": 36% × 1920 = 691.2; larger diagonals get (65/diag) so width-dp shrinks.
+        assertEquals(691.2f, d65.panelWidthDp, 1f)
+        assertEquals(691.2f * 65f / 75f, d75.panelWidthDp, 1f)
+        assertEquals(691.2f * 65f / 86f, d86.panelWidthDp, 1f)
+        // 98": 691.2 × 65/98 ≈ 458 → clamp to 480.
+        assertEquals(480f, d98.panelWidthDp, 0.5f)
+
+        assertTrue(d98.panelWidthDp <= d86.panelWidthDp)
+        assertTrue(d86.panelWidthDp <= d75.panelWidthDp)
+        assertTrue(d75.panelWidthDp <= d65.panelWidthDp)
+
+        for (s in listOf(d65, d75, d86, d98)) {
+            assertTrue(s.panelWidthDp in PanelLayout.LARGE_WIDTH_MIN_DP..PanelLayout.LARGE_WIDTH_MAX_DP)
+            val orbTrue = s.orbSizePx / 2f
+            assertTrue(orbTrue in PanelLayout.ORB_TRUE_DP_MIN..PanelLayout.ORB_TRUE_DP_MAX)
         }
-        // Tablet and design reference stay inside the soft band (or just under the max after the width cap).
-        assertTrue(fraction(1.5f, 1920, 1200) in 0.50f..0.72f)
-        assertTrue(fraction(2f, 3840, 2160) in 0.50f..0.72f)
-        // Wall panel: physically smaller chrome, so the width fraction may drop below the soft min — that is intended.
-        assertTrue(fraction(1f, 3840, 2160) < PanelLayout.START_WIDTH_FRAC_MIN)
+    }
+
+    @Test
+    fun panelAndOrbScaleTrackThePre08DesignWidth() {
+        val s = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(65f), dpiForDiagonal(65f))
+        assertEquals(s.panelWidthDp / PanelLayout.PRE08_PANEL_WIDTH_DP, s.scale, 0.001f)
+        assertEquals(s.panelWidthDp * 2f, s.panelWidthPx.toFloat(), 1f)
+        // Orb true-dp is pre-0.8 orb × scale, clamped 80–120.
+        val expectedOrb = (PanelLayout.PRE08_ORB_WINDOW_DP * s.scale).coerceIn(80f, 120f)
+        assertEquals(expectedOrb, s.orbSizePx / 2f, 0.6f)
     }
 }

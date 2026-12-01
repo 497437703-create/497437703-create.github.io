@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,6 +83,9 @@ object TranscribingV3 {
     /** (187 dp bar - 2 lines x 68 dp pitch) / 2. */
     val BarPadY = 25.dp
 }
+
+/** Overlay-dp size of the orb window; provided by CaptionBarService from adaptive sizing. */
+val LocalOrbWindowDp = compositionLocalOf { 112f }
 
 /** Scheme C (purple to navy) radial menu, measured from the v5.3c expanded mockup. */
 object RadialV53 {
@@ -228,7 +232,8 @@ private fun RadialBox(
     onMinimize: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val win = RadialV53.OrbWindow
+    val winDp = LocalOrbWindowDp.current
+    val win = winDp.dp
     val w = if (open) RadialV53.ExtLeft + win else win
     val h = if (open) RadialV53.ExtTop + win + RadialV53.ExtBottom else win
     val cx = w.value - win.value / 2f
@@ -288,14 +293,17 @@ private fun RadialItem(
     selected: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val scale = LocalOrbWindowDp.current / RadialV53.OrbWindow.value
+    val radius = RadialV53.Radius.value * scale
+    val item = (RadialV53.Item.value * scale).coerceAtLeast(48f)
     val a = slot.angleDeg * PI / 180.0
-    val ix = cx + RadialV53.Radius.value * cos(a).toFloat()
-    val iy = cy - RadialV53.Radius.value * sin(a).toFloat()
-    val half = RadialV53.Item.value / 2f
+    val ix = cx + radius * cos(a).toFloat()
+    val iy = cy - radius * sin(a).toFloat()
+    val half = item / 2f
     Box(
         Modifier
             .offset((ix - half).dp, (iy - half).dp)
-            .size(RadialV53.Item)
+            .size(item.dp)
             .clip(CircleShape)
             .background(if (selected) Palette.Brand500 else RadialV53.ItemFill)
             .border(1.dp, RadialV53.ItemBorder, CircleShape)
@@ -307,8 +315,10 @@ private fun RadialItem(
 @Composable
 private fun Orb(model: LiveUiModel?, chrome: BarChrome, onTap: () -> Unit, modifier: Modifier) {
     val paused = model?.live?.isPaused == true
-    Box(modifier.size(RadialV53.OrbWindow).then(chrome.move(onTap)), contentAlignment = Alignment.Center) {
-        BrandLogo(size = RadialV53.Orb)
+    val winDp = LocalOrbWindowDp.current
+    val scale = winDp / RadialV53.OrbWindow.value
+    Box(modifier.size(winDp.dp).then(chrome.move(onTap)), contentAlignment = Alignment.Center) {
+        BrandLogo(size = (RadialV53.Orb.value * scale).dp)
         if (paused) Box(
             Modifier.align(Alignment.TopStart).offset(6.dp, 6.dp).size(26.dp).clip(CircleShape)
                 .background(RadialV53.ChipFill).border(1.dp, RadialV53.ItemBorder, CircleShape),
