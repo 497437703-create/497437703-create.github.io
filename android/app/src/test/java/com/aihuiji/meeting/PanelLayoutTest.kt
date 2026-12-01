@@ -114,4 +114,14 @@ class PanelLayoutTest {
         assertTrue(cloud.isReady { true })
         assertTrue(!cloud.copy(appId = "").isReady { true })
     }
+
+    @Test
+    fun overlayIsDrawnSmallerThanTheDesignOnEveryScreen() {
+        // 3840 x 2160 panel at 320 dpi: exactly the 0.8 design scale.
+        assertEquals(1.6f, PanelLayout.overlayDensity(2f, 3840), 0.001f)
+        // 1920 px tablet at 240 dpi would shrink below the readable floor: clamped to 0.7.
+        assertEquals(1.05f, PanelLayout.overlayDensity(1.5f, 1920), 0.001f)
+        // Never larger than 0.8 of the device density.
+        assertEquals(0.8f * 3f, PanelLayout.overlayDensity(3f, 9000), 0.001f)
+    }
 }

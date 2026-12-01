@@ -85,7 +85,7 @@ object TranscribingV3 {
 
 /** Scheme C (purple to navy) radial menu, measured from the v5.3c expanded mockup. */
 object RadialV53 {
-    val OrbWindow = 136.dp
+    val OrbWindow = 112.dp
     val Orb = 104.dp
     val Radius = 112.dp
     val Item = 56.dp
@@ -97,11 +97,9 @@ object RadialV53 {
 
     val ItemFill = Color(0xFF2B2760)
     val ItemBorder = Color(0x80B9A6F5)
-    val LabelFill = Color(0xF21A1A2B)
     val ChipFill = Color(0xFF221B37)
     val PaneFill = Color(0xFF252535)
     val PaneBorder = Color(0xFF46485A)
-    val Halo = Color(0xFFC9A9FF)
     val Close = Color(0xFFFF8AA8)
     val TimerGray = Color(0xFFBCB9C7)
 }
@@ -138,14 +136,14 @@ fun CaptionBarContent(model: LiveUiModel, actions: BarActions, chrome: BarChrome
 
 // ------------------------------------------------------------------ orb + radial menu
 
-private data class RadialSlot(val angleDeg: Float, val labelDx: Float, val labelDy: Float)
+private data class RadialSlot(val angleDeg: Float)
 
-/** Item centres around the orb (angle measured counter-clockwise from the right) and where each label sits. */
-private val SlotPause = RadialSlot(90f, 0f, -52f)
-private val SlotLanguage = RadialSlot(135f, -49f, -47f)
-private val SlotFont = RadialSlot(180f, -86f, 0f)
-private val SlotMinimize = RadialSlot(225f, -52f, 51f)
-private val SlotClose = RadialSlot(270f, 0f, 53f)
+/** Item centres around the orb, angle measured counter-clockwise from the right. Icon-only: no text beside the satellites. */
+private val SlotPause = RadialSlot(90f)
+private val SlotLanguage = RadialSlot(135f)
+private val SlotFont = RadialSlot(180f)
+private val SlotMinimize = RadialSlot(225f)
+private val SlotClose = RadialSlot(270f)
 
 /**
  * @param minimized caption bar hidden: the orb is all that is left, and tapping it brings the caption bar back.
@@ -304,49 +302,15 @@ private fun RadialItem(
             .pressable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = tint, modifier = Modifier.size(28.dp)) }
-    Box(Modifier.offset((ix + slot.labelDx).dp, (iy + slot.labelDy).dp).size(0.dp), contentAlignment = Alignment.Center) {
-        Text(
-            label,
-            style = Type.Label.copy(fontSize = 17.sp),
-            color = Color.White,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier
-                .wrapContentSize(unbounded = true)
-                .clip(RoundedCornerShape(13.dp))
-                .background(RadialV53.LabelFill)
-                .padding(horizontal = 12.dp, vertical = 3.dp),
-        )
-    }
 }
 
 @Composable
 private fun Orb(model: LiveUiModel?, chrome: BarChrome, onTap: () -> Unit, modifier: Modifier) {
     val paused = model?.live?.isPaused == true
-    val reduce = LocalUiPrefs.current.reduceMotion
-    val level by animateFloatAsState(if (paused) 0f else model?.level() ?: 0.12f, tween(140), label = "orbLevel")
-    val breathe by rememberInfiniteTransition(label = "orb").animateFloat(
-        0.85f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "breathe",
-    )
-    val glow = if (reduce || paused) 0.85f else breathe
     Box(modifier.size(RadialV53.OrbWindow).then(chrome.move(onTap)), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val c = Offset(size.width / 2f, size.height / 2f)
-            val r = size.width / 2f
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(RadialV53.Halo.copy(alpha = (0.30f + 0.25f * level) * glow), RadialV53.Halo.copy(alpha = 0.10f * glow), Color.Transparent),
-                    center = c,
-                    radius = r,
-                ),
-                radius = r,
-                center = c,
-            )
-            drawCircle(RadialV53.Halo.copy(alpha = 0.22f * glow), radius = r * 0.9f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
-        }
         BrandLogo(size = RadialV53.Orb)
         if (paused) Box(
-            Modifier.align(Alignment.TopStart).offset(20.dp, 20.dp).size(26.dp).clip(CircleShape)
+            Modifier.align(Alignment.TopStart).offset(6.dp, 6.dp).size(26.dp).clip(CircleShape)
                 .background(RadialV53.ChipFill).border(1.dp, RadialV53.ItemBorder, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Outlined.Pause, null, tint = Palette.Warning, modifier = Modifier.size(16.dp)) }

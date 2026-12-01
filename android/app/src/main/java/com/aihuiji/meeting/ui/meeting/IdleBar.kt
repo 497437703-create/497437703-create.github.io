@@ -263,32 +263,18 @@ private fun IdleBody(
 }
 
 /**
- * The one start control: a brand-gradient pill with a soft halo, a mic badge and a label, with a green dot when the backend is ready,
+ * The one start control: a brand-gradient pill (no outer ring or glow), a mic badge and a label, with a green dot when the backend is ready,
  * so it reads from across the room and is hard to miss with a fingertip.
  */
 @Composable
 private fun HeroStartButton(label: String, onClick: () -> Unit, width: Dp, height: Dp, ready: Boolean) {
-    val glow = Palette.Brand500
     val shape = RoundedCornerShape(height * 0.3f)
     Row(
         Modifier
             .size(width, height)
-            .drawBehind {
-                val step = 4.dp.toPx()
-                for (i in 1..GLOW_RINGS) {
-                    val grow = step * i
-                    drawRoundRect(
-                        color = glow.copy(alpha = 0.1f),
-                        topLeft = Offset(-grow, -grow),
-                        size = Size(size.width + grow * 2, size.height + grow * 2),
-                        cornerRadius = CornerRadius(size.height * 0.3f + grow),
-                    )
-                }
-            }
             .clip(shape)
             .background(Brush.horizontalGradient(listOf(Color(0xFFA462F0), Palette.Brand500, Palette.Brand700)))
             .background(Palette.GlassTopHighlight)
-            .border(2.dp, Color(0x59FFFFFF), shape)
             .pressable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
@@ -312,8 +298,7 @@ private fun HeroStartButton(label: String, onClick: () -> Unit, width: Dp, heigh
                 Modifier
                     .size(height * 0.2f)
                     .clip(CircleShape)
-                    .background(Palette.Success)
-                    .border(2.dp, Color(0xCCFFFFFF), CircleShape),
+                    .background(Palette.Success),
             )
         }
     }
@@ -377,7 +362,5 @@ private fun IdleFontMenu(settings: AppSettings, update: ((AppSettings) -> AppSet
     }
 }
 
-private const val GLOW_RINGS = 4
-
-// Clears the start button's glow (GLOW_RINGS x 4 dp) so it never sits on the post-meeting buttons.
+// Gap kept between the start button and the post-meeting buttons.
 private val HERO_GAP = 24.dp

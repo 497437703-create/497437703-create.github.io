@@ -37,8 +37,22 @@ object PanelLayout {
         maxHFraction = 0.5f, defaultMaxHFraction = 0.5f, centered = false, aboveNavigation = true,
     )
 
-    /** 转写中 v5.3c: the control window is the orb alone (halo included); the radial menu grows the window around it. */
-    const val ORB_WINDOW_DP = 136
+    /**
+     * Density the overlay windows lay out and draw with. The mockups are 1920 design dp across the screen; the boss found
+     * that too large on a 10.1" tablet and on the large panel, so the overlay is drawn at 70-80% of that
+     * (never larger than 0.8 of the device density-independent size, never below 0.7 so text stays readable).
+     */
+    fun overlayDensity(deviceDensity: Float, screenWidthPx: Int): Float {
+        val design = screenWidthPx / (DESIGN_WIDTH_DP * deviceDensity)
+        return deviceDensity * (OVERLAY_SCALE * design).coerceIn(OVERLAY_SCALE_MIN, OVERLAY_SCALE)
+    }
+
+    const val DESIGN_WIDTH_DP = 1920f
+    const val OVERLAY_SCALE = 0.8f
+    const val OVERLAY_SCALE_MIN = 0.7f
+
+    /** 转写中 v5.3c: the control window is the orb alone ; the radial menu grows the window around it. */
+    const val ORB_WINDOW_DP = 112
     val CONTROL = PanelSpec(
         minWDp = ORB_WINDOW_DP, minHDp = ORB_WINDOW_DP, defaultWDp = ORB_WINDOW_DP, defaultHDp = ORB_WINDOW_DP,
         maxHFraction = 1f, defaultMaxHFraction = 1f, centered = false,

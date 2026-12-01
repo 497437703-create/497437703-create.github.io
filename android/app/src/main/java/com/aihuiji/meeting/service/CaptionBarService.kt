@@ -26,6 +26,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
@@ -181,7 +184,6 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
 
     private fun begin() {
         started = true
-        density = resources.displayMetrics.density
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val bounds = wm.currentWindowMetrics.bounds
             screenW = bounds.width()
@@ -196,6 +198,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             screenH = real.heightPixels
             bottomInsetPx = (real.heightPixels - resources.displayMetrics.heightPixels).coerceAtLeast(0)
         }
+        density = PanelLayout.overlayDensity(resources.displayMetrics.density, screenW)
 
         lifecycleScope.launch {
             controller.live.map { it != null }.distinctUntilChanged().collect { active ->
@@ -242,7 +245,16 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
     private fun composeView(content: @Composable () -> Unit): OverlayRoot = OverlayRoot(this).apply {
         setViewTreeLifecycleOwner(this@CaptionBarService)
         setViewTreeSavedStateRegistryOwner(this@CaptionBarService)
-        addView(ComposeView(context).apply { setContent { AiHuijiTheme { content() } } })
+        addView(
+            ComposeView(context).apply {
+                setContent {
+                    val base = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(density, base.fontScale)) {
+                        AiHuijiTheme { content() }
+                    }
+                }
+            },
+        )
     }
 
     private fun setDialogVisible(visible: Boolean) {
