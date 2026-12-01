@@ -126,12 +126,12 @@ class PanelLayoutTest {
         hypot(3840.0, 2160.0).toFloat() / inches
 
     @Test
-    fun tablet101UsesHalfWidthClamped() {
-        // 1920×1200 @ 240 dpi ≈ 10.1" class; widthDp = 1280 → 50% = 640 (at the tablet max clamp).
+    fun tablet101UsesAboutEightyPercentWidth() {
+        // 1920×1200 @ 240 dpi ≈ 10.1" class; widthDp = 1280 → 80% = 1024.
         val s = PanelLayout.resolveOverlay(1920, 1200, 1.5f, 240f, 240f)
         assertEquals(DisplayClass.TABLET, s.displayClass)
-        assertEquals(640f, s.panelWidthDp, 0.5f)
-        assertTrue(s.panelWidthDp in PanelLayout.TABLET_WIDTH_MIN_DP..PanelLayout.TABLET_WIDTH_MAX_DP)
+        assertEquals(1024f, s.panelWidthDp, 0.5f)
+        assertEquals(0.80f, s.panelWidthDp / s.widthDp, 0.01f)
         assertTrue(s.orbSizePx / 1.5f in PanelLayout.ORB_TRUE_DP_MIN..PanelLayout.ORB_TRUE_DP_MAX)
     }
 
@@ -139,9 +139,9 @@ class PanelLayoutTest {
     fun tabletLike1920x1080At160dpi() {
         val s = PanelLayout.resolveOverlay(1920, 1080, 1f, 160f, 160f)
         assertEquals(DisplayClass.TABLET, s.displayClass)
-        // 50% of 1920 = 960 → clamp to 640.
-        assertEquals(640f, s.panelWidthDp, 0.5f)
-        assertTrue(s.panelWidthDp in 360f..640f)
+        // 80% of 1920 = 1536.
+        assertEquals(1536f, s.panelWidthDp, 0.5f)
+        assertEquals(0.80f, s.panelWidthDp / 1920f, 0.01f)
     }
 
     @Test
@@ -152,13 +152,13 @@ class PanelLayoutTest {
         val s = PanelLayout.resolveOverlay(3840, 2160, 2f, 320f, 320f)
         assertNull(s.diagonalInches)
         assertEquals(DisplayClass.LARGE_SCREEN, s.displayClass)
-        // 36% of 1920 × (65/65) = 691.2.
-        assertEquals(691.2f, s.panelWidthDp, 1f)
-        assertTrue(s.panelWidthDp in PanelLayout.LARGE_WIDTH_MIN_DP..PanelLayout.LARGE_WIDTH_MAX_DP)
+        // 80% of 1920 × (65/65) = 1536.
+        assertEquals(1536f, s.panelWidthDp, 1f)
+        assertEquals(0.80f, s.panelWidthDp / 1920f, 0.01f)
     }
 
     @Test
-    fun g1ClassPanelsShrinkWithDiagonalAndStayInClamp() {
+    fun g1ClassPanelsStayNearEightyPercentWithMildDiagonalNudge() {
         val d65 = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(65f), dpiForDiagonal(65f))
         val d75 = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(75f), dpiForDiagonal(75f))
         val d86 = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(86f), dpiForDiagonal(86f))
@@ -170,19 +170,18 @@ class PanelLayoutTest {
         assertEquals(86f, d86.diagonalInches!!, 0.2f)
         assertEquals(98f, d98.diagonalInches!!, 0.2f)
 
-        // 65": 36% × 1920 = 691.2; larger diagonals get (65/diag) so width-dp shrinks.
-        assertEquals(691.2f, d65.panelWidthDp, 1f)
-        assertEquals(691.2f * 65f / 75f, d75.panelWidthDp, 1f)
-        assertEquals(691.2f * 65f / 86f, d86.panelWidthDp, 1f)
-        // 98": 691.2 × 65/98 ≈ 458 → clamp to 480.
-        assertEquals(480f, d98.panelWidthDp, 0.5f)
+        // 65": full 80%. Larger diagonals get a mild (65/diag) nudge floored at 0.95 → still ≥76%.
+        assertEquals(1536f, d65.panelWidthDp, 1f)
+        assertEquals(1536f * (65f / 75f).coerceAtLeast(0.95f), d75.panelWidthDp, 1f)
+        assertEquals(1536f * 0.95f, d86.panelWidthDp, 1f)
+        assertEquals(1536f * 0.95f, d98.panelWidthDp, 1f)
 
-        assertTrue(d98.panelWidthDp <= d86.panelWidthDp)
-        assertTrue(d86.panelWidthDp <= d75.panelWidthDp)
-        assertTrue(d75.panelWidthDp <= d65.panelWidthDp)
+        assertTrue(d98.panelWidthDp <= d65.panelWidthDp)
+        assertTrue(d75.panelWidthDp <= d65.panelWidthDp + 0.5f)
 
         for (s in listOf(d65, d75, d86, d98)) {
-            assertTrue(s.panelWidthDp in PanelLayout.LARGE_WIDTH_MIN_DP..PanelLayout.LARGE_WIDTH_MAX_DP)
+            val frac = s.panelWidthDp / 1920f
+            assertTrue(frac in 0.75f..0.82f)
             val orbTrue = s.orbSizePx / 2f
             assertTrue(orbTrue in PanelLayout.ORB_TRUE_DP_MIN..PanelLayout.ORB_TRUE_DP_MAX)
         }
