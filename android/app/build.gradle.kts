@@ -11,8 +11,8 @@ android {
 
     defaultConfig {
         applicationId = "com.aihuiji.meeting"
-        // G1 ships Android 14; 29 is the floor for AudioPlaybackCapture.
-        minSdk = 29
+        // 28 so the app installs on Android 9 boards; far-end AudioPlaybackCapture still needs 29+ (gated in AudioCaptureEngine).
+        minSdk = 28
         targetSdk = 34
         versionCode = 1
         versionName = "0.1.0-m1"

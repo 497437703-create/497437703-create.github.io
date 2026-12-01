@@ -182,11 +182,20 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
     private fun begin() {
         started = true
         density = resources.displayMetrics.density
-        val bounds = wm.currentWindowMetrics.bounds
-        screenW = bounds.width()
-        screenH = bounds.height()
-        bottomInsetPx = wm.currentWindowMetrics.windowInsets
-            .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars() or WindowInsets.Type.tappableElement()).bottom
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = wm.currentWindowMetrics.bounds
+            screenW = bounds.width()
+            screenH = bounds.height()
+            bottomInsetPx = wm.currentWindowMetrics.windowInsets
+                .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars() or WindowInsets.Type.tappableElement()).bottom
+        } else {
+            // Android 9-10: the full display minus the app-usable height is the bottom navigation bar.
+            val real = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(real)
+            screenW = real.widthPixels
+            screenH = real.heightPixels
+            bottomInsetPx = (real.heightPixels - resources.displayMetrics.heightPixels).coerceAtLeast(0)
+        }
 
         lifecycleScope.launch {
             controller.live.map { it != null }.distinctUntilChanged().collect { active ->

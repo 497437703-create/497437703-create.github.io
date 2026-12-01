@@ -12,6 +12,8 @@ import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.media.projection.MediaProjection
+import android.os.Build
+import androidx.annotation.RequiresApi
 import android.util.Log
 import com.aihuiji.meeting.core.model.Channel
 import com.aihuiji.meeting.core.provider.AudioFrame
@@ -83,28 +85,38 @@ class AudioCaptureEngine(
     @SuppressLint("MissingPermission")
     fun startFar(projection: MediaProjection, dir: File): Boolean {
         if (Channel.REMOTE in workers) return true
+        // AudioPlaybackCapture exists from Android 10 (API 29); on Android 9 only the near-end mic is recorded.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            Log.w(TAG, "far-end capture needs Android 10+; recording the microphone only")
+            return false
+        }
         return try {
-            val config = AudioPlaybackCaptureConfiguration.Builder(projection)
-                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
-                .addMatchingUsage(AudioAttributes.USAGE_GAME)
-                .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-                .apply {
-                    if (context.checkSelfPermission("android.permission.CAPTURE_VOICE_COMMUNICATION_OUTPUT") == PackageManager.PERMISSION_GRANTED) {
-                        addMatchingUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                    }
-                }
-                .build()
-            val record = AudioRecord.Builder()
-                .setAudioFormat(format())
-                .setBufferSizeInBytes(bufferSize())
-                .setAudioPlaybackCaptureConfig(config)
-                .build()
-            start(Channel.REMOTE, record, dir)
+            start(Channel.REMOTE, playbackCaptureRecord(projection), dir)
             true
         } catch (e: Exception) {
             Log.w(TAG, "far-end capture unavailable", e)
             false
         }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    @SuppressLint("MissingPermission")
+    private fun playbackCaptureRecord(projection: MediaProjection): AudioRecord {
+        val config = AudioPlaybackCaptureConfiguration.Builder(projection)
+            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+            .addMatchingUsage(AudioAttributes.USAGE_GAME)
+            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+            .apply {
+                if (context.checkSelfPermission("android.permission.CAPTURE_VOICE_COMMUNICATION_OUTPUT") == PackageManager.PERMISSION_GRANTED) {
+                    addMatchingUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                }
+            }
+            .build()
+        return AudioRecord.Builder()
+            .setAudioFormat(format())
+            .setBufferSizeInBytes(bufferSize())
+            .setAudioPlaybackCaptureConfig(config)
+            .build()
     }
 
     private fun start(channel: Channel, record: AudioRecord, dir: File) {

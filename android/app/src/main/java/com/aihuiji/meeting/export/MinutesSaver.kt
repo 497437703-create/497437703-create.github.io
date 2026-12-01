@@ -3,6 +3,9 @@ package com.aihuiji.meeting.export
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import androidx.annotation.RequiresApi
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import java.io.File
@@ -36,11 +39,29 @@ object MinutesSaver {
         treeDocumentId.substringAfter(':', treeDocumentId).ifBlank { treeDocumentId.substringBefore(':') }
 }
 
-/** Public Downloads/AI会记 folder through MediaStore; visible in the system Files app, no permission needed. */
+/**
+ * Public Downloads/AI会记 folder through MediaStore (Android 10+); visible in the system Files app, no permission
+ * needed. On Android 9 there is no scoped MediaStore path without the storage permission, so files go to the
+ * app's own Download folder (reachable from the Files app under Android/data) and can still be shared.
+ */
 class DownloadsSink(private val context: Context, private val folder: String = FOLDER) : FileSink {
-    override val label get() = "Download/$folder"
+    override val label get() =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) "Download/$folder"
+        else "Android/data/${context.packageName}/files/Download/$folder"
 
     override fun create(name: String, mime: String): OutputStream {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return legacyFile(name).outputStream()
+        return createScoped(name, mime)
+    }
+
+    private fun legacyFile(name: String): File {
+        val base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: File(context.filesDir, "Download")
+        val dir = File(base, folder).apply { mkdirs() }
+        return File(dir, name)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun createScoped(name: String, mime: String): OutputStream {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, name)
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
