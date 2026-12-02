@@ -172,23 +172,34 @@ class PanelLayoutTest {
         for (s in listOf(d65, d75, d86, d98)) {
             assertEquals(1536f, s.panelWidthDp, 0.5f)
             assertEquals(0.80f, s.panelWidthDp / 1920f, 0.005f)
-            val orbTrue = s.orbSizePx / 2f
-            assertTrue(orbTrue in PanelLayout.ORB_TRUE_DP_MIN..PanelLayout.ORB_TRUE_DP_MAX)
         }
         assertEquals(d65.panelWidthDp, d98.panelWidthDp, 0.01f)
     }
 
     @Test
-    fun panelAndOrbScaleTrackThePre08DesignWidth() {
+    fun orbAndRadialStayNoLargerThanPreviousAdaptivePack() {
         val s = PanelLayout.resolveOverlay(3840, 2160, 2f, dpiForDiagonal(65f), dpiForDiagonal(65f))
+        assertEquals(1536f, s.panelWidthDp, 0.5f)
         assertEquals(s.panelWidthDp / PanelLayout.PRE08_PANEL_WIDTH_DP, s.scale, 0.001f)
-        assertEquals(s.panelWidthDp * 2f, s.panelWidthPx.toFloat(), 1f)
-        // Orb true-dp is pre-0.8 orb × scale, clamped 80–160.
-        val expectedOrb = (PanelLayout.PRE08_ORB_WINDOW_DP * s.scale).coerceIn(
-            PanelLayout.ORB_TRUE_DP_MIN, PanelLayout.ORB_TRUE_DP_MAX,
-        )
-        assertEquals(expectedOrb, s.orbSizePx / 2f, 0.6f)
-        // At 80% of 1920, scale ≈ 0.925 → orb ≈ 126, inside the raised band.
-        assertTrue(expectedOrb in 120f..160f)
+        // Previous adaptive panel on this display was 36%×1920 = 691.2 → control scale capped there.
+        val legacy = PanelLayout.legacyAdaptivePanelWidthDp(DisplayClass.LARGE_SCREEN, 1920f, 65f)
+        assertEquals(691.2f, legacy, 1f)
+        assertEquals(legacy / PanelLayout.PRE08_PANEL_WIDTH_DP, s.controlScale, 0.001f)
+        assertTrue(s.controlScale < s.scale)
+        val orbTrue = s.orbSizePx / 2f
+        val expectedOrb = (PanelLayout.PRE08_ORB_WINDOW_DP * s.controlScale).coerceIn(80f, 120f)
+        assertEquals(expectedOrb, orbTrue, 0.6f)
+        // Hits the 80 dp floor — same as the previous adaptive pack, not enlarged toward 120–160.
+        assertEquals(80f, orbTrue, 0.6f)
+    }
+
+    @Test
+    fun tabletOrbAlsoCappedToLegacyAdaptiveSize() {
+        val s = PanelLayout.resolveOverlay(1920, 1200, 1.5f, 240f, 240f)
+        assertEquals(1024f, s.panelWidthDp, 0.5f)
+        val legacy = PanelLayout.legacyAdaptivePanelWidthDp(DisplayClass.TABLET, 1280f, null)
+        assertEquals(640f, legacy, 0.5f)
+        assertEquals(legacy / PanelLayout.PRE08_PANEL_WIDTH_DP, s.controlScale, 0.001f)
+        assertEquals(80f, s.orbSizePx / 1.5f, 0.6f)
     }
 }

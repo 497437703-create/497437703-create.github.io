@@ -246,16 +246,27 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         }
     }
 
-    private fun composeView(content: @Composable () -> Unit): OverlayRoot = OverlayRoot(this).apply {
+    /** Start/caption use the 80% panel scale; the orb/radial keep the previous adaptive-pack scale. */
+    private fun densityFor(kind: PanelKind): Float = when (kind) {
+        PanelKind.CONTROL -> sizing.controlDensity
+        else -> sizing.overlayDensity
+    }
+
+    private fun composeView(
+        densityOverride: Float? = null,
+        orbWindowDp: Float? = null,
+        content: @Composable () -> Unit,
+    ): OverlayRoot = OverlayRoot(this).apply {
         setViewTreeLifecycleOwner(this@CaptionBarService)
         setViewTreeSavedStateRegistryOwner(this@CaptionBarService)
         addView(
             ComposeView(context).apply {
                 setContent {
                     val base = LocalDensity.current
+                    val d = densityOverride ?: density
                     CompositionLocalProvider(
-                        LocalDensity provides Density(density, base.fontScale),
-                        LocalOrbWindowDp provides sizing.orbWindowOverlayDp,
+                        LocalDensity provides Density(d, base.fontScale),
+                        LocalOrbWindowDp provides (orbWindowDp ?: sizing.orbWindowOverlayDp),
                     ) {
                         AiHuijiTheme { content() }
                     }
@@ -294,6 +305,8 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         private val minimized: StateFlow<Boolean>,
         private val content: @Composable (BarChrome) -> Unit,
     ) {
+        private val layoutDensity: Float get() = densityFor(kind)
+
         private val spec = PanelLayout.spec(kind)
         private var view: OverlayRoot? = null
         private var params: WindowManager.LayoutParams? = null
@@ -347,7 +360,11 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
                 x = start.left
                 y = start.top
             }
-            val v = composeView { content(chrome) }
+            val v = composeView(
+                content = { content(chrome) },
+                densityOverride = densityFor(kind),
+                orbWindowDp = if (kind == PanelKind.CONTROL) sizing.orbWindowOverlayDp else null,
+            )
             if (shouldHide()) v.visibility = View.GONE
             wm.addView(v, lp)
             view = v
@@ -400,18 +417,18 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
 
         private fun restoreRects() {
             val r = if (kind == PanelKind.CONTROL) {
-                PanelLayout.controlRect(savedBounds(), screenW, screenH, density, sizing.orbWindowOverlayDp)
+                PanelLayout.controlRect(savedBounds(), screenW, screenH, sizing.controlDensity, sizing.orbWindowOverlayDp)
             } else {
                 PanelLayout.initialRect(
-                    spec, savedBounds(), screenW, screenH, density, bottomInsetPx,
+                    spec, savedBounds(), screenW, screenH, layoutDensity, bottomInsetPx,
                     panelWidthPx = if (kind == PanelKind.START || kind == PanelKind.CAPTION) sizing.panelWidthPx else null,
                 )
             }
             barRect.set(r.left, r.top, r.right, r.bottom)
-            val size = (MinimizedIconSize.value * density).toInt()
+            val size = (MinimizedIconSize.value * layoutDensity).toInt()
             val pos = savedIcon()
             iconPlaced = pos.isSet
-            val ix = (if (pos.isSet) pos.x else barRect.right - size - (BAR_RING_DP * density).toInt()).coerceIn(0, max(0, screenW - size))
+            val ix = (if (pos.isSet) pos.x else barRect.right - size - (BAR_RING_DP * layoutDensity).toInt()).coerceIn(0, max(0, screenW - size))
             val iy = (if (pos.isSet) pos.y else barRect.bottom - size).coerceIn(0, max(0, screenH - size))
             if (kind == PanelKind.CONTROL) iconRect.set(barRect) else iconRect.set(ix, iy, ix + size, iy + size)
         }
@@ -443,7 +460,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
                 barRect.set(from)
                 if (!iconPlaced) {
                     val size = iconRect.width()
-                    val pad = (BAR_RING_DP * density).toInt()
+                    val pad = (BAR_RING_DP * layoutDensity).toInt()
                     val x = (from.right - size - pad).coerceIn(0, max(0, screenW - size))
                     val y = (from.bottom - size).coerceIn(0, max(0, screenH - size))
                     iconRect.set(x, y, x + size, y + size)
@@ -477,9 +494,9 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             if (kind == PanelKind.CONTROL) {
                 val cw = barRect.width()
                 val ch = barRect.height()
-                val minX = (PanelLayout.RADIAL_EXT_LEFT_DP * density).toInt()
-                val minY = (PanelLayout.RADIAL_EXT_TOP_DP * density).toInt()
-                val maxY = max(minY, screenH - ch - (PanelLayout.RADIAL_EXT_BOTTOM_DP * density).toInt())
+                val minX = (PanelLayout.RADIAL_EXT_LEFT_DP * layoutDensity).toInt()
+                val minY = (PanelLayout.RADIAL_EXT_TOP_DP * layoutDensity).toInt()
+                val maxY = max(minY, screenH - ch - (PanelLayout.RADIAL_EXT_BOTTOM_DP * layoutDensity).toInt())
                 val orbLeft = (s.right - cw + dx).roundToInt().coerceIn(min(minX, max(0, screenW - cw)), max(0, screenW - cw))
                 val orbTop = (s.top + fitTop + dy).roundToInt().coerceIn(minY, maxY)
                 val right = orbLeft + cw
@@ -494,8 +511,8 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
 
         private fun dragResize(mask: Int, dx: Float, dy: Float) {
             val s = gestureStart
-            val minW = (spec.minWDp * density).toInt()
-            val minH = (spec.minHDp * density).toInt()
+            val minW = (spec.minWDp * layoutDensity).toInt()
+            val minH = (spec.minHDp * layoutDensity).toInt()
             val maxW = screenW
             val maxH = (screenH * spec.maxHFraction).toInt()
             var l = s.left

@@ -34,8 +34,9 @@ data class PanelSpec(
 enum class DisplayClass { TABLET, LARGE_SCREEN }
 
 /**
- * Resolved overlay sizes for one display. [overlayDensity] is what Compose and most window math use
- * (device density × [scale]); [panelWidthPx] / [orbSizePx] are the true pixel sizes of the chrome.
+ * Resolved overlay sizes for one display.
+ * Start/caption use [overlayDensity] (scales with the 80% panel). Orb/radial use [controlDensity],
+ * capped so they stay no larger than the previous adaptive pack (ee5b59f / 50%·36% clamps).
  */
 data class OverlaySizing(
     val displayClass: DisplayClass,
@@ -45,11 +46,15 @@ data class OverlaySizing(
     /** True-device-dp width of the start window and caption bar. */
     val panelWidthDp: Float,
     val panelWidthPx: Int,
-    /** Uniform scale vs the pre-0.8 design panel width ([PanelLayout.PRE08_PANEL_WIDTH_DP]). */
+    /** Scale for start/caption typography vs the pre-0.8 design panel ([PanelLayout.PRE08_PANEL_WIDTH_DP]). */
     val scale: Float,
-    /** Density fed to overlay ComposeViews and to most layout math (= deviceDensity × scale). */
+    /** Density for start/caption ComposeViews (= deviceDensity × [scale]). */
     val overlayDensity: Float,
-    /** Orb window size in overlay-dp (divide into [overlayDensity] for px). */
+    /** Scale for orb/radial, capped to the previous adaptive pack. */
+    val controlScale: Float,
+    /** Density for the control (orb/radial) window (= deviceDensity × [controlScale]). */
+    val controlDensity: Float,
+    /** Orb window size in control-overlay-dp (× [controlDensity] → px). */
     val orbWindowOverlayDp: Float,
     /** Orb window size in pixels (true-device-dp orb, clamped 80–120). */
     val orbSizePx: Int,
@@ -102,9 +107,16 @@ object PanelLayout {
     const val PANEL_WIDTH_MIN_DP = 360f
     /** Soft ceiling as a fraction of width (lets 80% through; only blocks absurd &gt;92% targets). */
     const val PANEL_WIDTH_MAX_FRAC = 0.92f
-    /** Orb true-dp band: raised so the orb stays proportional next to an ~80% panel. */
+    /** Orb true-dp band — same as the previous adaptive pack; do not enlarge with the 80% panel. */
     const val ORB_TRUE_DP_MIN = 80f
-    const val ORB_TRUE_DP_MAX = 160f
+    const val ORB_TRUE_DP_MAX = 120f
+    /** Legacy adaptive (ee5b59f) fractions/clamps — used only to cap orb/radial size. */
+    const val LEGACY_TABLET_WIDTH_FRACTION = 0.50f
+    const val LEGACY_LARGE_WIDTH_FRACTION = 0.36f
+    const val LEGACY_TABLET_WIDTH_MIN_DP = 360f
+    const val LEGACY_TABLET_WIDTH_MAX_DP = 640f
+    const val LEGACY_LARGE_WIDTH_MIN_DP = 480f
+    const val LEGACY_LARGE_WIDTH_MAX_DP = 800f
     const val TABLET_DIAGONAL_MAX_IN = 20f
     const val LARGE_DIAGONAL_MIN_IN = 55f
 
@@ -164,8 +176,26 @@ object PanelLayout {
     }
 
     /**
+     * Panel width the previous adaptive pack (ee5b59f) would have used — 50% tablet / 36%×(65/diag) large
+     * with the old tight clamps. Kept only so orb/radial can be capped to that physical size.
+     */
+    fun legacyAdaptivePanelWidthDp(
+        displayClass: DisplayClass,
+        widthDp: Float,
+        diagonalInches: Float?,
+    ): Float = when (displayClass) {
+        DisplayClass.TABLET ->
+            (widthDp * LEGACY_TABLET_WIDTH_FRACTION).coerceIn(LEGACY_TABLET_WIDTH_MIN_DP, LEGACY_TABLET_WIDTH_MAX_DP)
+        DisplayClass.LARGE_SCREEN -> {
+            val diagonal = diagonalInches ?: REFERENCE_LARGE_DIAGONAL_IN
+            (widthDp * LEGACY_LARGE_WIDTH_FRACTION * (REFERENCE_LARGE_DIAGONAL_IN / diagonal))
+                .coerceIn(LEGACY_LARGE_WIDTH_MIN_DP, LEGACY_LARGE_WIDTH_MAX_DP)
+        }
+    }
+
+    /**
      * Full adaptive overlay metrics for one display. Prefer real [xdpi]/[ydpi]; when those are unusable on a
-     * 4K@2× surface the panel is treated as the 65" class so 65/75/86/98 still diverge once inches are known.
+     * 4K@2× surface the panel is treated as the 65" class.
      */
     fun resolveOverlay(
         widthPx: Int,
@@ -185,9 +215,11 @@ object PanelLayout {
         val klass = displayClass(diagonal, widthPx, heightPx, density)
         val panelDp = panelWidthDp(klass, widthDp, diagonal)
         val scale = (panelDp / PRE08_PANEL_WIDTH_DP).coerceAtLeast(0.01f)
-        val overlayDensity = density * scale
-        val orbTrueDp = (PRE08_ORB_WINDOW_DP * scale).coerceIn(ORB_TRUE_DP_MIN, ORB_TRUE_DP_MAX)
-        val orbOverlayDp = orbTrueDp / scale
+        // Orb/radial stay at the previous adaptive pack size (not enlarged with the 80% panel).
+        val legacyPanelDp = legacyAdaptivePanelWidthDp(klass, widthDp, diagonal)
+        val controlScale = min(scale, (legacyPanelDp / PRE08_PANEL_WIDTH_DP).coerceAtLeast(0.01f))
+        val orbTrueDp = (PRE08_ORB_WINDOW_DP * controlScale).coerceIn(ORB_TRUE_DP_MIN, ORB_TRUE_DP_MAX)
+        val orbOverlayDp = orbTrueDp / controlScale
         return OverlaySizing(
             displayClass = klass,
             diagonalInches = diagonal,
@@ -196,7 +228,9 @@ object PanelLayout {
             panelWidthDp = panelDp,
             panelWidthPx = (panelDp * density).roundToInt(),
             scale = scale,
-            overlayDensity = overlayDensity,
+            overlayDensity = density * scale,
+            controlScale = controlScale,
+            controlDensity = density * controlScale,
             orbWindowOverlayDp = orbOverlayDp,
             orbSizePx = (orbTrueDp * density).roundToInt(),
         )
