@@ -138,7 +138,8 @@ class LiveUiModel(
         sizeSp = CaptionSizing.bar(screenClass, settings.captionSize),
         display = settings.translationDisplay,
         translationOn = live.translationEnabled,
-        targets = live.targetLangs,
+        // Bilingual only — never feed multiple targets into the caption renderer.
+        targets = live.targetLangs.take(1),
         showAvatars = settings.showAvatars,
         showTimestamps = settings.showTimestamps,
         showChannelBadges = live.record.dualChannel,

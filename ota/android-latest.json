@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261202.003",
-  "versionCode": 61202003,
-  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-rows.apk",
-  "sha256": "d2431749aed2a4c2384706759e247750e5e8c5631cc12e9c30d9de6089be332e",
-  "notes": "AI 会记 caption-rows：字幕高度固定行数可选 2/4/6/8（默认 2），按双语行高适配避免裁切；设置/字号菜单可切换并跨会话持久化；保留拖拽位置与自由缩放；OTA v20261202.003。",
+  "versionName": "v20261202.004",
+  "versionCode": 61202004,
+  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-night.apk",
+  "sha256": "b301244933839ca4ef4507fa29f485b415bb9d60e1520113156c05f65cb0f236",
+  "notes": "AI 会记 night-fix：辐射菜单五钮统一 Brand 实心圆+白图标，去掉连线/外圈；字幕仅双语（原文+一种译文），禁止 CN+EN+FR 叠层；保留 2/4/6/8 行高预设；OTA v20261202.004。",
   "minSdk": 28
 }

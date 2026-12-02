@@ -82,7 +82,7 @@ class LauncherActivity : ComponentActivity() {
                 primaryLang = s.primaryLang,
                 autoDetect = s.autoDetect,
                 translationEnabled = s.translationEnabled,
-                targetLangs = s.targetLangs.filter { it != s.primaryLang },
+                targetLangs = s.targetLangs.filter { it != s.primaryLang }.take(1),
                 templateId = s.templateId,
                 profileId = s.activeProfileId,
                 recordOnly = false,

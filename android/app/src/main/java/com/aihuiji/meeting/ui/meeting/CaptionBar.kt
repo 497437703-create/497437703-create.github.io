@@ -206,7 +206,8 @@ internal fun LanguageMenu(model: LiveUiModel) {
             Lang.entries.filter { it != primary }.forEach { lang ->
                 val selected = lang in live.targetLangs
                 Chip(lang.nativeName, selected && live.translationEnabled, {
-                    val next = if (selected) live.targetLangs - lang else (live.targetLangs + lang).takeLast(2)
+                    // One active target only (bilingual: source + this lang).
+                    val next = if (selected) emptyList() else listOf(lang)
                     model.controller.setTranslation(live.translationEnabled || !selected, next)
                 })
             }

@@ -9,7 +9,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -47,8 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
@@ -103,13 +100,9 @@ object RadialV53 {
     val PaneGap = 13.dp
     val PaneWidth = 460.dp
 
-    /** Scheme C fill to match the main floating orb (Brand400 → Brand700), not a flat dark disc. */
-    val ItemFillTop = Palette.Brand400
-    val ItemFillBottom = Palette.Brand700
     val ChipFill = Color(0xFF221B37)
     val PaneFill = Color(0xFF252535)
     val PaneBorder = Color(0xFF46485A)
-    val Close = Color(0xFFFF8AA8)
     val TimerGray = Color(0xFFBCB9C7)
 }
 
@@ -267,12 +260,13 @@ private fun RadialBox(
     Box(Modifier.size(w, h)) {
         AnimatedVisibility(open, enter = fadeIn(tween(160)), exit = fadeOut(tween(80))) {
             if (model != null) Box(Modifier.size(w, h)) {
-                Connectors(cx, cy, s)
+                // No spoke/connector lines (老板：辐射勿画连线). Every satellite is the same filled circle.
                 val paused = model.live.isPaused
                 RadialItem(
                     cx, cy, SlotPause,
                     if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
                     stringResource(if (paused) R.string.action_resume else R.string.action_pause),
+                    selected = false,
                     onClick = { if (paused) model.controller.resume() else model.controller.pause() },
                 )
                 RadialItem(cx, cy, SlotLanguage, Icons.Outlined.Translate, stringResource(R.string.bar_language), selected = sub == BarMenu.LANGUAGE) { onSub(BarMenu.LANGUAGE) }
@@ -281,34 +275,17 @@ private fun RadialBox(
                     selected = sub == BarMenu.FONT,
                 ) { onSub(BarMenu.FONT) }
                 RadialItem(cx, cy, SlotMinimize, Icons.Outlined.Remove, stringResource(R.string.action_minimize), onClick = onMinimize)
-                RadialItem(cx, cy, SlotClose, Icons.Outlined.Close, stringResource(R.string.action_close), tint = RadialV53.Close, onClick = onClose)
+                RadialItem(cx, cy, SlotClose, Icons.Outlined.Close, stringResource(R.string.action_close), onClick = onClose)
             }
         }
         Orb(model, chrome, onOrb, Modifier.offset((cx - win.value / 2f).dp, (cy - win.value / 2f).dp))
     }
 }
 
-@Composable
-private fun Connectors(cx: Float, cy: Float, scale: Float) {
-    Canvas(Modifier.fillMaxSize()) {
-        val c = Offset(cx.dp.toPx(), cy.dp.toPx())
-        val inner = (RadialV53.Item.value * 0.55f * scale).dp.toPx()
-        val outer = (RadialV53.Radius.value * 0.72f * scale).dp.toPx()
-        for (slot in listOf(SlotPause, SlotLanguage, SlotFont, SlotMinimize, SlotClose)) {
-            val a = slot.angleDeg * PI / 180.0
-            val dx = cos(a).toFloat()
-            val dy = -sin(a).toFloat()
-            drawLine(
-                Color(0x40FFFFFF),
-                Offset(c.x + dx * inner, c.y + dy * inner),
-                Offset(c.x + dx * outer, c.y + dy * outer),
-                strokeWidth = 1.dp.toPx(),
-            )
-        }
-    }
-}
-
-/** Icon-only satellite; scheme C gradient matches the main orb. */
+/**
+ * Icon-only satellite: identical Brand filled circle + white upright icon for every slot.
+ * No outer ring / halo / border / spoke — boss night feedback 2026-12-02.
+ */
 @Composable
 private fun RadialItem(
     cx: Float,
@@ -316,7 +293,6 @@ private fun RadialItem(
     slot: RadialSlot,
     icon: ImageVector,
     label: String,
-    tint: Color = Color.White,
     selected: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -328,12 +304,8 @@ private fun RadialItem(
     val ix = cx + radius * cos(a).toFloat()
     val iy = cy - radius * sin(a).toFloat()
     val half = item / 2f
-    val fill = if (selected) {
-        Brush.verticalGradient(listOf(Palette.Brand400, Palette.Brand700))
-    } else {
-        Brush.verticalGradient(listOf(RadialV53.ItemFillTop, RadialV53.ItemFillBottom))
-    }
-    // No border / stroke / elevation ring — boss: 按钮外勿多一圈.
+    // Opaque solid Brand discs (not translucent / bare icons). Selected = slightly brighter fill only.
+    val fill = if (selected) Palette.Brand400 else Palette.Brand500
     Box(
         Modifier
             .offset((ix - half).dp, (iy - half).dp)
@@ -342,7 +314,14 @@ private fun RadialItem(
             .background(fill)
             .pressable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = tint, modifier = Modifier.size(iconSize.dp)) }
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = Color.White,
+            modifier = Modifier.size(iconSize.dp),
+        )
+    }
 }
 
 @Composable

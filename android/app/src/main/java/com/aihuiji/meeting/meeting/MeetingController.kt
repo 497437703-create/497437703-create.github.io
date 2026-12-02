@@ -174,7 +174,7 @@ class MeetingController(
             state = MeetingState.PREPARING,
             primaryLang = config.primaryLang,
             autoDetect = config.autoDetect,
-            targetLangs = config.targetLangs,
+            targetLangs = config.targetLangs.take(1),
             dualChannel = wantsFar,
             profileId = config.profileId,
             templateId = config.templateId,
@@ -203,6 +203,8 @@ class MeetingController(
             config = config,
             mic = mic,
             far = if (config.mode == MeetingMode.VIDEO) (if (wantsFar) FarStatus.ACTIVE else FarStatus.UNAVAILABLE) else FarStatus.NOT_NEEDED,
+            translationEnabled = config.translationEnabled,
+            targetLangs = config.targetLangs.take(1),
             location = b.location,
             backend = b.backend,
             serviceError = farErrorText,
@@ -305,7 +307,9 @@ class MeetingController(
 
     fun setTranslation(enabled: Boolean, targets: List<Lang>) {
         val live = _live.value ?: return
-        _live.update { it?.copy(translationEnabled = enabled, targetLangs = targets, record = it.record.copy(targetLangs = targets)) }
+        // Caption UI is bilingual only: at most one active target language.
+        val one = targets.filter { it != live.record.primaryLang }.take(1)
+        _live.update { it?.copy(translationEnabled = enabled, targetLangs = one, record = it.record.copy(targetLangs = one)) }
         if (enabled) live.record.finalSegments.takeLast(4).forEach(::translate)
     }
 

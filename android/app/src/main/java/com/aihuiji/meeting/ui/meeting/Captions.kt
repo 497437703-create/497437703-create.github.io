@@ -224,7 +224,8 @@ fun CaptionBlock(
         lineBreak = if (segment.lang.isCjk) LineBreak.Paragraph else LineBreak.Paragraph,
         hyphens = if (segment.lang == Lang.DE || segment.lang == Lang.FR) Hyphens.Auto else Hyphens.None,
     )
-    val translations = if (style.translationOn) style.targets.filter { it != segment.lang } else emptyList()
+    // Product rule: bilingual only — source + one active target (never stack EN+FR+…).
+    val translationLang = if (style.translationOn) style.targets.firstOrNull { it != segment.lang } else null
 
     Column(
         modifier
@@ -256,17 +257,17 @@ fun CaptionBlock(
             }
         }
         Spacer(Modifier.height(8.dp))
-        val showOriginal = style.display != TranslationDisplay.TRANSLATION_ONLY || translations.isEmpty()
-        if (style.display == TranslationDisplay.BLOCK && style.wide && translations.isNotEmpty()) {
+        val showOriginal = style.display != TranslationDisplay.TRANSLATION_ONLY || translationLang == null
+        if (style.display == TranslationDisplay.BLOCK && style.wide && translationLang != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                 OriginalText(segment, textStyle, Modifier.weight(1f))
-                Column(Modifier.weight(1f)) { translations.forEach { TranslationLine(segment, it, textStyle, block = true) } }
+                Column(Modifier.weight(1f)) { TranslationLine(segment, translationLang, textStyle, block = true) }
             }
         } else {
             if (showOriginal) OriginalText(segment, textStyle)
-            translations.forEach { lang ->
+            if (translationLang != null) {
                 Spacer(Modifier.height(6.dp))
-                TranslationLine(segment, lang, textStyle, block = style.display == TranslationDisplay.BLOCK, primary = !showOriginal)
+                TranslationLine(segment, translationLang, textStyle, block = style.display == TranslationDisplay.BLOCK, primary = !showOriginal)
             }
         }
     }
@@ -375,8 +376,9 @@ private fun BarCaptionBlock(
     modifier: Modifier = Modifier,
 ) {
     val size = style.sizeSp.toFloat()
-    val translations = if (style.translationOn) style.targets.filter { it != segment.lang } else emptyList()
-    val showOriginal = style.display != TranslationDisplay.TRANSLATION_ONLY || translations.isEmpty()
+    // Bilingual only: source on top + one active target below (老板：勿叠 CN+EN+FR).
+    val translationLang = if (style.translationOn) style.targets.firstOrNull { it != segment.lang } else null
+    val showOriginal = style.display != TranslationDisplay.TRANSLATION_ONLY || translationLang == null
     val remoteShort = androidx.compose.ui.res.stringResource(R.string.channel_remote_short)
     val pending = androidx.compose.ui.res.stringResource(R.string.translation_pending)
     val speakerColor = when (speaker?.colorIndex ?: 0) {
@@ -425,12 +427,12 @@ private fun BarCaptionBlock(
                 color = BarBody,
             )
         }
-        translations.forEachIndexed { index, lang ->
-            val text = segment.translations[lang]
+        if (translationLang != null) {
+            val text = segment.translations[translationLang]
             Text(
                 buildAnnotatedString {
-                    if (!showOriginal && index == 0) header()
-                    withStyle(SpanStyle(fontSize = (size * 0.46f).sp, fontWeight = FontWeight.Bold, color = Palette.BarTrans.copy(alpha = 0.7f))) { append(lang.tag + "  ") }
+                    if (!showOriginal) header()
+                    withStyle(SpanStyle(fontSize = (size * 0.46f).sp, fontWeight = FontWeight.Bold, color = Palette.BarTrans.copy(alpha = 0.7f))) { append(translationLang.tag + "  ") }
                     if (text != null) append(text) else withStyle(SpanStyle(color = Palette.BarTrans.copy(alpha = 0.45f))) { append(pending) }
                 },
                 style = base.copy(fontSize = (size - 2).sp, lineHeight = ((size - 2) * 1.38f).sp, fontWeight = FontWeight.Normal),

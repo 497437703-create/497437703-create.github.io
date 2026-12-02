@@ -180,7 +180,7 @@ fun MoreSheet(model: LiveUiModel, onClose: () -> Unit, onShare: () -> Unit) {
                 Lang.entries.filter { it != live.record.primaryLang }.forEach { lang ->
                     val selected = lang in live.targetLangs
                     Chip(lang.nativeName, selected, {
-                        val next = if (selected) live.targetLangs - lang else (live.targetLangs + lang).takeLast(2)
+                        val next = if (selected) emptyList() else listOf(lang)
                         model.controller.setTranslation(live.translationEnabled || !selected, next)
                     })
                     Spacer(Modifier.width(10.dp))

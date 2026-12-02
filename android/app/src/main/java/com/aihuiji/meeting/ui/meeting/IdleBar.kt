@@ -340,7 +340,7 @@ private fun IdleLanguageMenu(settings: AppSettings, update: ((AppSettings) -> Ap
                 val selected = lang in settings.targetLangs
                 Chip(lang.nativeName, selected && settings.translationEnabled, {
                     update {
-                        val next = if (selected) it.targetLangs - lang else (it.targetLangs + lang).takeLast(2)
+                        val next = if (selected) emptyList() else listOf(lang)
                         it.copy(targetLangs = next, translationEnabled = it.translationEnabled || !selected)
                     }
                 })

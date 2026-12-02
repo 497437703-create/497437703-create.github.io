@@ -95,7 +95,7 @@
     <string name="field_server_profile_hint">识别、翻译与纪要均在该服务器完成</string>
     <string name="field_template">纪要模板</string>
     <string name="field_translation">实时翻译</string>
-    <string name="field_translation_hint">选择翻译目标语言（可多选）</string>
+    <string name="field_translation_hint">选择一种翻译目标语言（双语：原文 + 译文）</string>
     <string name="lang_auto">自动识别</string>
     <string name="layout_split">分屏</string>
     <string name="layout_split_default">分屏（推荐）</string>
