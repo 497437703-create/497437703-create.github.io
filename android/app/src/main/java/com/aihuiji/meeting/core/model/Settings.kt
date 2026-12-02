@@ -150,13 +150,19 @@ object HunyuanDefaults {
     const val ONPREM_SUMMARY_MODEL = "Hunyuan-A13B-Instruct"
 }
 
-/** Built-in templates shipped with a fresh install (ids stable for TokenVault). */
+/**
+ * Built-in templates shipped with a fresh install (ids stable for TokenVault).
+ * Test defaults (Owner 2026-12-03): 私有云 → lab SCH-900S1 Arc B70; 公有云 → 腾讯
+ * (xCloud selectable, not default until Ready). URLs/tokens stay blank placeholders.
+ */
 object ProfileTemplates {
     val PRIVATE = ServerProfile(
         id = "enterprise",
         kind = ProfileKind.PRIVATE_CLOUD,
         displayName = "私有云",
         provider = ModelProvider.SCH900S1,
+        // Lab host unknown until Owner pastes — leave blank; Settings hint explains.
+        baseUrl = "",
         demoBackend = true,
         isDefault = true,
     )

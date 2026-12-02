@@ -292,8 +292,9 @@ private fun ProfileEditor(profile: ServerProfile, active: Boolean) {
             save { it.copy(displayName = v.trim()) }
         }
         Labeled(stringResource(R.string.profile_provider)) {
+            // Test default first: 公有云→腾讯 (xCloud optional); 私有云→SCH-900S1 lab.
             val options = if (profile.isPublicCloud) {
-                listOf(ModelProvider.XCLOUD, ModelProvider.TENCENT, ModelProvider.ALIBABA)
+                listOf(ModelProvider.TENCENT, ModelProvider.XCLOUD, ModelProvider.ALIBABA)
             } else {
                 listOf(ModelProvider.SCH900S1, ModelProvider.SCH900S2)
             }

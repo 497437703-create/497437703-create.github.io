@@ -282,7 +282,7 @@
     <!-- Settings -->
     <string name="settings_title">设置</string>
     <string name="settings_server">AI 服务</string>
-    <string name="settings_server_hint">识别、翻译与纪要走当前服务端档案。日常只看「公有云 / 私有云」；厂商与机型在档案详情中选择。切换后从下一场会议生效。</string>
+    <string name="settings_server_hint">识别、翻译与纪要走当前服务端档案。日常只看「公有云 / 私有云」。测试默认：公有云→腾讯，私有云→公司实验室 SCH-900S1（Arc B70）；xCloud 可选、暂不作默认。切换后从下一场会议生效。</string>
     <string name="settings_fallback">允许回退到公有云</string>
     <string name="settings_fallback_hint">开启后，开会时私有云 3 秒内无响应会改用已配置的公有云档案（需关闭演示服务），会议数据将离开内网；默认关闭</string>
     <string name="fallback_to_cloud">私有云不可用，本场会议已改用公有云</string>
@@ -312,9 +312,9 @@
     <string name="update_already_latest">已是最新版本</string>
     <string name="days">%1$d 天</string>
     <string name="profile_private_cloud">私有云</string>
-    <string name="profile_private_cloud_desc">企业内部部署的模型服务（SCH-900S1 / SCH-900S2）；会议数据默认不出内网</string>
+    <string name="profile_private_cloud_desc">公司实验室默认 SCH-900S1（Arc B70）；可选 S2。地址与令牌可留空后粘贴；会议数据默认不出内网</string>
     <string name="profile_public_cloud">公有云</string>
-    <string name="profile_public_cloud_desc">托管模型服务（联想 xCloud / 腾讯 / 阿里等）</string>
+    <string name="profile_public_cloud_desc">测试默认腾讯云端；xCloud / 阿里可选（xCloud 待 Ready）。凭证在设置中粘贴，不写死在安装包</string>
     <string name="profile_display_name">档案名称</string>
     <string name="profile_provider">厂商 / 机型</string>
     <string name="provider_xcloud">联想 xCloud</string>
@@ -323,11 +323,11 @@
     <string name="provider_sch900s1">SCH-900S1</string>
     <string name="provider_sch900s2">SCH-900S2</string>
     <string name="profile_enterprise">私有云</string>
-    <string name="profile_enterprise_desc">企业内部部署的模型服务（SCH-900S1 / SCH-900S2）；会议数据默认不出内网</string>
+    <string name="profile_enterprise_desc">公司实验室默认 SCH-900S1（Arc B70）；可选 S2。地址与令牌可留空后粘贴；会议数据默认不出内网</string>
     <string name="profile_hunyuan_cloud">公有云</string>
-    <string name="profile_hunyuan_cloud_desc">托管模型服务（联想 xCloud / 腾讯 / 阿里等）</string>
+    <string name="profile_hunyuan_cloud_desc">测试默认腾讯云端；xCloud / 阿里可选（xCloud 待 Ready）。凭证在设置中粘贴，不写死在安装包</string>
     <string name="field_onprem_url">服务地址（含端口）</string>
-    <string name="field_onprem_url_hint">例如 https://sch900s.corp.local:8443</string>
+    <string name="field_onprem_url_hint">公司实验室 SCH-900S1，例如 https://sch900s-lab.example:8443（占位，由管理员填写）</string>
     <string name="field_asr_path">语音识别 WebSocket 路径</string>
     <string name="field_llm_url_onprem">混元模型接口（OpenAI 兼容）</string>
     <string name="field_llm_url_onprem_hint">留空则为 服务地址/v1，例如 http://sch900s.corp.local:8000/v1</string>
