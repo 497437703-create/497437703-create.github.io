@@ -47,8 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aihuiji.meeting.BuildConfig
 import com.aihuiji.meeting.R
+import com.aihuiji.meeting.UpdateActivity
 import com.aihuiji.meeting.container
 import com.aihuiji.meeting.core.model.CaptionSize
+import com.aihuiji.meeting.update.UpdateCheckResult
 import com.aihuiji.meeting.core.model.Lang
 import com.aihuiji.meeting.core.model.BarBounds
 import com.aihuiji.meeting.core.model.IconPos
@@ -176,6 +178,33 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit) {
                         SecondaryButton(stringResource(R.string.settings_change_pin), { changingPin = true })
                         SecondaryButton(stringResource(R.string.settings_permissions), onPermissions)
                     }
+                    var updateMsg by remember { mutableStateOf<String?>(null) }
+                    var checkingUpdate by remember { mutableStateOf(false) }
+                    val checkUpdateScope = rememberCoroutineScope()
+                    val updateFail = stringResource(R.string.update_check_failed)
+                    val updateLatest = stringResource(R.string.update_already_latest)
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        SecondaryButton(
+                            stringResource(R.string.settings_check_update),
+                            {
+                                if (checkingUpdate) return@SecondaryButton
+                                checkingUpdate = true
+                                updateMsg = null
+                                checkUpdateScope.launch {
+                                    when (val result = container.updateChecker.check(respectSkip = false)) {
+                                        is UpdateCheckResult.Available -> {
+                                            ctx.startActivity(UpdateActivity.intent(ctx, result.manifest))
+                                        }
+                                        is UpdateCheckResult.Failed -> updateMsg = updateFail
+                                        else -> updateMsg = updateLatest
+                                    }
+                                    checkingUpdate = false
+                                }
+                            },
+                            enabled = !checkingUpdate,
+                        )
+                    }
+                    updateMsg?.let { Text(it, style = Type.Caption, color = Palette.Warning) }
                     Text(stringResource(R.string.settings_about, BuildConfig.VERSION_NAME), style = Type.Caption)
                 }
             }

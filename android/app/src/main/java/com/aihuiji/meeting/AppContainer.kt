@@ -10,9 +10,13 @@ import com.aihuiji.meeting.device.DeviceChecker
 import com.aihuiji.meeting.export.Exporter
 import com.aihuiji.meeting.meeting.MeetingController
 import com.aihuiji.meeting.service.MeetingForegroundService
+import com.aihuiji.meeting.update.HttpJsonUpdateSource
+import com.aihuiji.meeting.update.UpdateCheckResult
+import com.aihuiji.meeting.update.UpdateChecker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -25,6 +29,20 @@ class AppContainer(context: Context) {
     val deviceChecker = DeviceChecker(context)
     val meetingController = MeetingController(context, settings, repository, providers)
     val exporter = Exporter(context)
+    val updateChecker = UpdateChecker(context, HttpJsonUpdateSource(BuildConfig.UPDATE_MANIFEST_URL))
+    private val appContext = context.applicationContext
+
+    /** Auto OTA check once per process; failures stay quiet. */
+    fun scheduleAutoUpdateCheck() {
+        appScope.launch {
+            delay(2_500)
+            when (val result = updateChecker.check(respectSkip = true)) {
+                is UpdateCheckResult.Available ->
+                    appContext.startActivity(UpdateActivity.intent(appContext, result.manifest))
+                else -> Unit
+            }
+        }
+    }
 }
 
 class AiHuijiApp : Application() {
@@ -40,6 +58,7 @@ class AiHuijiApp : Application() {
             val s = container.settings.value
             container.repository.prune(s.retentionDays, s.localCacheLimit)
         }
+        container.scheduleAutoUpdateCheck()
     }
 }
 

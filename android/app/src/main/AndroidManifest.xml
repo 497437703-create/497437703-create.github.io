@@ -13,6 +13,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Only granted when preinstalled as a privileged app; lets far-end capture include VoIP playback. -->
     <uses-permission
         android:name="android.permission.CAPTURE_VOICE_COMMUNICATION_OUTPUT"
@@ -65,6 +66,15 @@
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:launchMode="singleTop" />
+
+        <activity
+            android:name=".UpdateActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AiHuiji"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:screenOrientation="sensorLandscape"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity" />
 
         <activity
             android:name=".MainActivity"

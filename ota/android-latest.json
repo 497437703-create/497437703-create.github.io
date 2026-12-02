@@ -1,0 +1,8 @@
+{
+  "versionName": "v20261202.001",
+  "versionCode": 61202001,
+  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-ota.apk",
+  "sha256": "cfde82d382268f3a8964e885bf02a3fb6ba2f83d6015cc4fe86cec613fb97a76",
+  "notes": "OTA 与版本管理：启动检查更新、设置内手动检查；不覆盖旧版 APK。",
+  "minSdk": 28
+}

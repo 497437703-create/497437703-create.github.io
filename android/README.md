@@ -16,6 +16,43 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties   # or export ANDROID_HOME
 ./gradlew :app:assembleRelease        # R8-minified; signed with the debug key until a release keystore exists
 ```
 
+## Versioning / OTA
+
+**versionName** is `vYYYYMMDD.XXX` (Asia/Shanghai product day + same-day serial). **versionCode** is
+monotonic: `(year-2020)*10_000_000 + month*100_000 + day*1_000 + serial`. Example:
+`v20261202.001` → `61202001`.
+
+### How to bump
+
+1. Edit the four integers `verYear` / `verMonth` / `verDay` / `verSerial` in
+   `android/app/build.gradle.kts` (single source of truth for name + code).
+2. Rebuild the APK.
+3. Publish the APK as a **new** GitHub Release asset (new filename — never overwrite existing
+   `AI-huiji-m1-debug*.apk` assets on tag `android-m1-v0.1.0-debug`).
+4. Update `ota/android-latest.json` (`versionName`, `versionCode`, `apkUrl`, `sha256`, `notes`) and
+   mirror the same JSON (+ APK copy) into the Project store
+   `media/android-m1/update-manifest.json`.
+
+### Client update flow
+
+On process start (delayed) and from 设置 › 管理 › 检查更新, the app GETs
+`BuildConfig.UPDATE_MANIFEST_URL` (default Pages URL below), compares remote `versionName`, and if
+newer prompts in Chinese with [稍后] / [立即更新]. Download + SHA-256 check, then the **system**
+package installer (user confirms again). No silent / force install. “稍后” skips that version until
+a newer one appears; manual 检查更新 ignores the skip.
+
+Default manifest URL:
+
+`https://497437703-create.github.io/ota/android-latest.json`
+
+(Repo path: `ota/android-latest.json`. Live on GitHub Pages only after this path is on the default
+branch.) Override at build time by changing `UPDATE_MANIFEST_URL` in `build.gradle.kts` — one string
+retargets OTA to an internal HTTPS endpoint or a future admin platform without rewriting UI.
+
+**China / MC G1 note:** GitHub Pages and Releases CDN are often blocked or unreliable on mainland
+enterprise and board networks. Treat GitHub hosting as **dev / staging only** until an internal or
+admin-platform URL is configured.
+
 Install on the board (developer mode / USB debugging):
 
 ```bash
