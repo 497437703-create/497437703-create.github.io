@@ -2,7 +2,7 @@
   "versionName": "v20261202.002",
   "versionCode": 61202002,
   "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-boss-fb2.apk",
-  "sha256": "3dadf54aec80d92da8d6169f3315a6351e32a74edec714fe5bbac861bffbb0a6",
-  "notes": "AI 会记 boss-fb2：去掉辐射子按钮外圈；0.8× chrome 密度；默认字幕宽≈80%屏宽；保留字幕底对齐双语/拖拽缩放/右上角计时；OTA v20261202.002。",
+  "sha256": "2a65db5dc686078c0f81c94cb98b5bea5565b1ec83e1215e011be571498a56f8",
+  "notes": "AI 会记 boss-fb2：去掉辐射子按钮外圈；字幕/开始窗 0.8× chrome 密度；默认宽≈80%屏宽；保留字幕底对齐双语/拖拽缩放/右上角计时；OTA v20261202.002。",
   "minSdk": 28
 }

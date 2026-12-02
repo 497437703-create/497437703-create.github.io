@@ -231,9 +231,9 @@ object PanelLayout {
         val controlScale = min(scale, (legacyPanelDp / PRE08_PANEL_WIDTH_DP).coerceAtLeast(0.01f))
         val orbTrueDp = (PRE08_ORB_WINDOW_DP * controlScale).coerceIn(ORB_TRUE_DP_MIN, ORB_TRUE_DP_MAX)
         val orbOverlayDp = orbTrueDp / controlScale
-        // Panel width stays 80% of the screen; chrome density gets an extra 0.8× so type/controls are not huge.
+        // Panel width stays 80% of the screen; start/caption Compose density gets an extra 0.8× so
+        // type/controls are not huge. Orb/radial keep controlScale alone (already capped 80–120 true-dp).
         val chromeScale = scale * BOSS_CHROME_DENSITY_FACTOR
-        val chromeControlScale = controlScale * BOSS_CHROME_DENSITY_FACTOR
         return OverlaySizing(
             displayClass = klass,
             diagonalInches = diagonal,
@@ -244,7 +244,7 @@ object PanelLayout {
             scale = scale,
             overlayDensity = density * chromeScale,
             controlScale = controlScale,
-            controlDensity = density * chromeControlScale,
+            controlDensity = density * controlScale,
             orbWindowOverlayDp = orbOverlayDp,
             orbSizePx = (orbTrueDp * density).roundToInt(),
         )
