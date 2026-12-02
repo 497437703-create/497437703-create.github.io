@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aihuiji.meeting.R
+import com.aihuiji.meeting.core.model.CaptionRows
 import com.aihuiji.meeting.core.model.CaptionSize
 import com.aihuiji.meeting.core.model.Lang
 import com.aihuiji.meeting.core.model.MarkTag
@@ -194,6 +195,17 @@ fun MoreSheet(model: LiveUiModel, onClose: () -> Unit, onShare: () -> Unit) {
             SheetRow(stringResource(R.string.more_font_size)) {
                 CaptionSize.entries.forEach { size ->
                     Chip(stringResource(Labels.size(size)), s.captionSize == size, { model.updateSettings { it.copy(captionSize = size) } })
+                    Spacer(Modifier.width(10.dp))
+                }
+                Spacer(Modifier.width(32.dp))
+                Text(stringResource(R.string.bar_caption_rows), style = Type.Caption)
+                Spacer(Modifier.width(12.dp))
+                CaptionRows.entries.forEach { rows ->
+                    Chip(
+                        stringResource(R.string.bar_rows_n, rows.lines),
+                        s.captionRows == rows,
+                        { model.updateSettings { it.copy(captionRows = rows) } },
+                    )
                     Spacer(Modifier.width(10.dp))
                 }
                 Spacer(Modifier.width(32.dp))

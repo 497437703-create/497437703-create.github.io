@@ -52,6 +52,37 @@ class PanelLayoutTest {
     }
 
     @Test
+    fun captionRowPresetsScaleHeightWithoutClippingBilingualPairs() {
+        val sizeSp = 34
+        val h2 = PanelLayout.captionBarHeightDp(2, sizeSp, bilingual = true)
+        val h4 = PanelLayout.captionBarHeightDp(4, sizeSp, bilingual = true)
+        val h6 = PanelLayout.captionBarHeightDp(6, sizeSp, bilingual = true)
+        val h8 = PanelLayout.captionBarHeightDp(8, sizeSp, bilingual = true)
+        assertTrue(h2 in 160f..220f)
+        assertTrue(h4 > h2 + 40f)
+        assertTrue(h6 > h4 + 40f)
+        assertTrue(h8 > h6 + 40f)
+        // Forced height overrides saved free-resize height but keeps drag x/y when it still fits.
+        val maxW = (w * PanelLayout.PANEL_WIDTH_MAX_FRAC).toInt()
+        val forced = PanelLayout.captionBarHeightPx(6, sizeSp, bilingual = true, density = d, screenH = h)
+        val savedTop = 900
+        val saved = BarBounds(200, savedTop, maxW, 300)
+        val r = PanelLayout.initialRect(
+            PanelLayout.CAPTION, saved, w, h, d, forcedHeightPx = forced,
+        )
+        assertEquals(200, r.left)
+        assertEquals(savedTop, r.top)
+        assertEquals(forced, r.height)
+        assertEquals(maxW, r.width)
+        // If the taller preset would overflow the bottom, top is clamped (position kept as far as possible).
+        val low = PanelLayout.initialRect(
+            PanelLayout.CAPTION, BarBounds(200, h - 100, maxW, 300), w, h, d, forcedHeightPx = forced,
+        )
+        assertEquals(h - forced, low.top)
+        assertEquals(forced, low.height)
+    }
+
+    @Test
     fun orbWindowSitsAtTheRightEdgeAndTheRadialMenuFitsAroundIt() {
         val orb = PanelLayout.controlRect(BarBounds(), w, h, d)
         assertEquals(PanelLayout.ORB_WINDOW_DP * 2, orb.width)

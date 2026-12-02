@@ -43,11 +43,13 @@ import com.aihuiji.meeting.R
 import com.aihuiji.meeting.container
 import com.aihuiji.meeting.core.model.BarBounds
 import com.aihuiji.meeting.core.model.IconPos
+import com.aihuiji.meeting.core.model.ScreenSizeClass
 import com.aihuiji.meeting.meeting.MicStatus
 import com.aihuiji.meeting.ui.meeting.BarActions
 import com.aihuiji.meeting.ui.meeting.BarChrome
 import com.aihuiji.meeting.ui.meeting.CaptionBarContent
 import com.aihuiji.meeting.ui.meeting.CaptionControlContent
+import com.aihuiji.meeting.ui.meeting.CaptionSizing
 import com.aihuiji.meeting.ui.meeting.LocalOrbWindowDp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aihuiji.meeting.ui.meeting.EDGE_ALL
@@ -239,6 +241,15 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             controller.barMinimized.collect { captionPanel.refreshVisibility() }
         }
         lifecycleScope.launch {
+            // Discrete row presets are the reliable height path; re-apply when rows/font/translation change.
+            combine(
+                settingsStore.settings.map { Triple(it.captionRows, it.captionSize, it.screenSize) },
+                controller.live.map { it?.translationEnabled },
+            ) { triple, translationOn -> triple to translationOn }
+                .distinctUntilChanged()
+                .collect { captionPanel.applyCaptionRowsHeight() }
+        }
+        lifecycleScope.launch {
             combine(controller.live, snapshotFlow { dialog }, snapshotFlow { micDismissed }) { live, d, dismissed ->
                 val mic = live?.mic
                 d != null || (mic != null && mic !is MicStatus.Ok && mic != dismissed)
@@ -422,6 +433,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
                 PanelLayout.initialRect(
                     spec, savedBounds(), screenW, screenH, layoutDensity, bottomInsetPx,
                     panelWidthPx = if (kind == PanelKind.START || kind == PanelKind.CAPTION) sizing.panelWidthPx else null,
+                    forcedHeightPx = if (kind == PanelKind.CAPTION) captionRowsHeightPx() else null,
                 )
             }
             barRect.set(r.left, r.top, r.right, r.bottom)
@@ -431,6 +443,41 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             val ix = (if (pos.isSet) pos.x else barRect.right - size - (BAR_RING_DP * layoutDensity).toInt()).coerceIn(0, max(0, screenW - size))
             val iy = (if (pos.isSet) pos.y else barRect.bottom - size).coerceIn(0, max(0, screenH - size))
             if (kind == PanelKind.CONTROL) iconRect.set(barRect) else iconRect.set(ix, iy, ix + size, iy + size)
+        }
+
+        /** Height for the current captionRows / font / bilingual layout (CAPTION only). */
+        private fun captionRowsHeightPx(): Int {
+            val s = settingsStore.value
+            val screenClass = if (s.screenSize == ScreenSizeClass.AUTO) {
+                CaptionSizing.detect(this@CaptionBarService)
+            } else {
+                s.screenSize
+            }
+            val sizeSp = CaptionSizing.bar(screenClass, s.captionSize)
+            val bilingual = controller.live.value?.translationEnabled ?: true
+            return PanelLayout.captionBarHeightPx(
+                rows = s.captionRows.lines,
+                sizeSp = sizeSp,
+                bilingual = bilingual,
+                density = layoutDensity,
+                screenH = screenH,
+            )
+        }
+
+        /**
+         * Apply the discrete row preset while keeping drag x/y (and width). Persists the new height
+         * so free resize remains possible afterward but presets stay the primary path.
+         */
+        fun applyCaptionRowsHeight() {
+            if (kind != PanelKind.CAPTION || screenH <= 0) return
+            val hPx = captionRowsHeightPx()
+            val c = if (view != null) currentRect() else barRect
+            if (c.width() <= 0) return
+            val top = c.top.coerceIn(0, max(0, screenH - hPx))
+            val next = Rect(c.left, top, c.right, top + hPx)
+            barRect.set(next)
+            if (view != null && !isMini) applyRect(next)
+            saveBounds(BarBounds(next.left, next.top, next.width(), next.height()))
         }
 
         private fun currentRect(): Rect {

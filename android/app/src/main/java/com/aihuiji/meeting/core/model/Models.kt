@@ -34,6 +34,22 @@ enum class TranslationDisplay { INTERLEAVED, BLOCK, TRANSLATION_ONLY }
 @Serializable
 enum class CaptionSize { S, M, L, XL }
 
+/**
+ * Fixed caption-bar row presets (老板：2/4/6/8 行可选).
+ * Counts text lines; bilingual packs 中 above EN so 2 lines = one pair, 4 = two pairs, etc.
+ */
+@Serializable
+enum class CaptionRows(val lines: Int) {
+    TWO(2),
+    FOUR(4),
+    SIX(6),
+    EIGHT(8);
+
+    companion object {
+        fun fromLines(n: Int): CaptionRows = entries.firstOrNull { it.lines == n } ?: TWO
+    }
+}
+
 @Serializable
 enum class MarkTag { KEY, TODO, DECISION, QUESTION }
 

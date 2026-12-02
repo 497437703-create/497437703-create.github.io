@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261202.002",
-  "versionCode": 61202002,
-  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-boss-fb2.apk",
-  "sha256": "2a65db5dc686078c0f81c94cb98b5bea5565b1ec83e1215e011be571498a56f8",
-  "notes": "AI 会记 boss-fb2：去掉辐射子按钮外圈；字幕/开始窗 0.8× chrome 密度；默认宽≈80%屏宽；保留字幕底对齐双语/拖拽缩放/右上角计时；OTA v20261202.002。",
+  "versionName": "v20261202.003",
+  "versionCode": 61202003,
+  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-rows.apk",
+  "sha256": "d2431749aed2a4c2384706759e247750e5e8c5631cc12e9c30d9de6089be332e",
+  "notes": "AI 会记 caption-rows：字幕高度固定行数可选 2/4/6/8（默认 2），按双语行高适配避免裁切；设置/字号菜单可切换并跨会话持久化；保留拖拽位置与自由缩放；OTA v20261202.003。",
   "minSdk": 28
 }

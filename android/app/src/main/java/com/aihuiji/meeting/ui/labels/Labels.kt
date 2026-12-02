@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import com.aihuiji.meeting.R
 import com.aihuiji.meeting.core.model.CardType
+import com.aihuiji.meeting.core.model.CaptionRows
 import com.aihuiji.meeting.core.model.CaptionSize
 import com.aihuiji.meeting.core.model.MarkTag
 import com.aihuiji.meeting.core.model.ProfileKind
@@ -132,6 +133,8 @@ object Labels {
         CaptionSize.L -> R.string.size_l
         CaptionSize.XL -> R.string.size_xl
     }
+
+    fun rows(r: CaptionRows): Int = r.lines
 
     @StringRes
     fun barFont(s: CaptionSize): Int = when (s) {

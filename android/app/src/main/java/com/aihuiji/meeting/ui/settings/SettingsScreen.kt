@@ -49,6 +49,7 @@ import com.aihuiji.meeting.BuildConfig
 import com.aihuiji.meeting.R
 import com.aihuiji.meeting.UpdateActivity
 import com.aihuiji.meeting.container
+import com.aihuiji.meeting.core.model.CaptionRows
 import com.aihuiji.meeting.core.model.CaptionSize
 import com.aihuiji.meeting.update.UpdateCheckResult
 import com.aihuiji.meeting.core.model.Lang
@@ -154,6 +155,15 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit) {
                     }
                     Labeled(stringResource(R.string.field_font_size)) {
                         CaptionSize.entries.forEach { c -> Chip(stringResource(Labels.size(c)), s.captionSize == c, { update { it.copy(captionSize = c) } }) }
+                    }
+                    Labeled(stringResource(R.string.bar_caption_rows)) {
+                        CaptionRows.entries.forEach { rows ->
+                            Chip(
+                                stringResource(R.string.bar_rows_n, rows.lines),
+                                s.captionRows == rows,
+                                { update { it.copy(captionRows = rows) } },
+                            )
+                        }
                     }
                     Labeled(stringResource(R.string.more_display)) {
                         TranslationDisplay.entries.forEach { d -> Chip(stringResource(Labels.display(d)), s.translationDisplay == d, { update { it.copy(translationDisplay = d) } }) }

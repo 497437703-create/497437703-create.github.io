@@ -101,6 +101,15 @@ object PanelLayout {
     /** Gap between the caption bar and the navigation bar. */
     const val CAPTION_NAV_GAP_DP = 2
 
+    /**
+     * Room above caption text for the top-right status chip (overlay-dp, matches CaptionStatusChip).
+     * Kept as a constant so row-height presets clear the chip without clipping bilingual lines.
+     */
+    const val CAPTION_STATUS_CHIP_CLEARANCE_DP = 44f
+
+    /** Vertical padding inside the caption LazyColumn (BarPadY × 2). */
+    const val CAPTION_LIST_PAD_Y_DP = 32f
+
     const val DESIGN_WIDTH_DP = 1920f
     const val REFERENCE_LARGE_DIAGONAL_IN = 65f
 
@@ -250,6 +259,46 @@ object PanelLayout {
         )
     }
 
+    /**
+     * Caption panel height in overlay-dp for a discrete row preset.
+     * Matches [BarCaptionBlock] line metrics: source lineHeight = size×1.2, translation = (size-2)×1.38,
+     * vertical block padding = size×0.8. Even row counts pack bilingual pairs (中 above EN).
+     */
+    fun captionBarHeightDp(
+        rows: Int,
+        sizeSp: Int,
+        bilingual: Boolean,
+    ): Float {
+        val lines = rows.coerceIn(2, 8)
+        val size = sizeSp.toFloat().coerceAtLeast(12f)
+        val sourceLh = size * 1.2f
+        val transLh = (size - 2f).coerceAtLeast(10f) * 1.38f
+        val blockPad = size * 0.8f
+        val content = if (bilingual) {
+            val pairs = lines / 2
+            val rem = lines % 2
+            pairs * (blockPad + sourceLh + transLh) + if (rem > 0) (blockPad + sourceLh) else 0f
+        } else {
+            lines * (blockPad + sourceLh)
+        }
+        return CAPTION_STATUS_CHIP_CLEARANCE_DP + CAPTION_LIST_PAD_Y_DP + content
+    }
+
+    fun captionBarHeightPx(
+        rows: Int,
+        sizeSp: Int,
+        bilingual: Boolean,
+        density: Float,
+        screenH: Int,
+        maxHFraction: Float = CAPTION.maxHFraction,
+        minHDp: Int = CAPTION.minHDp,
+    ): Int {
+        val hDp = captionBarHeightDp(rows, sizeSp, bilingual)
+        val minH = (minHDp * density).toInt()
+        val maxH = (screenH * maxHFraction).toInt().coerceAtLeast(minH)
+        return (hDp * density).roundToInt().coerceIn(minH, maxH)
+    }
+
     fun initialRect(
         spec: PanelSpec,
         saved: BarBounds,
@@ -258,6 +307,8 @@ object PanelLayout {
         density: Float,
         bottomInsetPx: Int = 0,
         panelWidthPx: Int? = null,
+        /** When set (caption), height follows the row preset instead of a free-resized saved.h. */
+        forcedHeightPx: Int? = null,
     ): PxRect {
         val minW = (spec.minWDp * density).toInt()
         val minH = (spec.minHDp * density).toInt()
@@ -270,14 +321,17 @@ object PanelLayout {
         if (saved.isSet) {
             // Free resize is allowed up to PANEL_WIDTH_MAX_FRAC — never restore a near-full-bleed width.
             w = saved.w.coerceIn(minW, max(minW, maxW))
-            h = saved.h.coerceIn(minH, max(minH, maxH))
+            h = (forcedHeightPx ?: saved.h).coerceIn(minH, max(minH, maxH))
             x = saved.x.coerceIn(0, max(0, screenW - w))
+            // Keep drag position (top); clamp so the taller preset still fits on screen.
             y = saved.y.coerceIn(0, max(0, screenH - h))
         } else {
             val targetW = panelWidthPx ?: (spec.defaultWDp * density).toInt()
             // Default = ~80% panel width (panelWidthPx), never the old 90% soft cap.
             w = min(targetW, maxW)
-            h = min((spec.defaultHDp * density).toInt(), (screenH * spec.defaultMaxHFraction).toInt())
+            h = (forcedHeightPx
+                ?: min((spec.defaultHDp * density).toInt(), (screenH * spec.defaultMaxHFraction).toInt()))
+                .coerceIn(minH, max(minH, maxH))
             x = (screenW - w) / 2
             val floor = if (spec.aboveNavigation) screenH - bottomInsetPx - (CAPTION_NAV_GAP_DP * density).toInt() else screenH
             y = if (spec.centered) (screenH - h) / 2 else floor - h

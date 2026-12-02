@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aihuiji.meeting.R
 import com.aihuiji.meeting.container
 import com.aihuiji.meeting.core.model.AppSettings
+import com.aihuiji.meeting.core.model.CaptionRows
 import com.aihuiji.meeting.core.model.CaptionSize
 import com.aihuiji.meeting.core.model.Lang
 import com.aihuiji.meeting.ui.components.BigSwitch
@@ -357,6 +358,18 @@ private fun IdleFontMenu(settings: AppSettings, update: ((AppSettings) -> AppSet
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             CaptionSize.entries.forEach { size ->
                 Chip(stringResource(Labels.size(size)), settings.captionSize == size, { update { it.copy(captionSize = size) } })
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.bar_caption_rows), style = Type.Caption)
+        Spacer(Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CaptionRows.entries.forEach { rows ->
+                Chip(
+                    stringResource(R.string.bar_rows_n, rows.lines),
+                    settings.captionRows == rows,
+                    { update { it.copy(captionRows = rows) } },
+                )
             }
         }
     }

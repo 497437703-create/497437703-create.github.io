@@ -394,6 +394,8 @@
     <string name="bar_font_m">标准字号</string>
     <string name="bar_font_l">大字号</string>
     <string name="bar_font_xl">特大字号</string>
+    <string name="bar_caption_rows">字幕行数</string>
+    <string name="bar_rows_n">%1$d 行</string>
     <string name="action_minimize">最小化</string>
     <string name="idle_ready">就绪</string>
     <string name="idle_hint">点一下开始记录，字幕会浮在当前画面上，不会遮住其他应用</string>

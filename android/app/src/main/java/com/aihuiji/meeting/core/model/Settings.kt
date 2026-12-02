@@ -128,6 +128,8 @@ data class AppSettings(
     val targetLangs: List<Lang> = listOf(Lang.EN),
     val translationDisplay: TranslationDisplay = TranslationDisplay.INTERLEAVED,
     val captionSize: CaptionSize = CaptionSize.M,
+    /** Discrete caption height: 2 / 4 / 6 / 8 text lines (default 2). */
+    val captionRows: CaptionRows = CaptionRows.TWO,
     val screenSize: ScreenSizeClass = ScreenSizeClass.AUTO,
     val templateId: String = Templates.GENERAL.id,
     val showAvatars: Boolean = true,

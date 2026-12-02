@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aihuiji.meeting.R
+import com.aihuiji.meeting.core.model.CaptionRows
 import com.aihuiji.meeting.core.model.CaptionSize
 import com.aihuiji.meeting.core.model.Lang
 import com.aihuiji.meeting.core.model.Mark
@@ -222,6 +223,18 @@ internal fun FontMenu(model: LiveUiModel) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             CaptionSize.entries.forEach { size ->
                 Chip(stringResource(Labels.size(size)), model.settings.captionSize == size, { model.updateSettings { it.copy(captionSize = size) } })
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.bar_caption_rows), style = Type.Caption)
+        Spacer(Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CaptionRows.entries.forEach { rows ->
+                Chip(
+                    stringResource(R.string.bar_rows_n, rows.lines),
+                    model.settings.captionRows == rows,
+                    { model.updateSettings { it.copy(captionRows = rows) } },
+                )
             }
         }
     }
