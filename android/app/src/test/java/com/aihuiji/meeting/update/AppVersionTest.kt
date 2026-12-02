@@ -16,6 +16,9 @@ class AppVersionTest {
         assertEquals(1, v.serial)
         assertEquals("v20261202.001", v.versionName)
         assertEquals(61_202_001, v.versionCode)
+        val v2 = AppVersion.parse("v20261202.002")!!
+        assertEquals(2, v2.serial)
+        assertEquals(61_202_002, v2.versionCode)
     }
 
     @Test

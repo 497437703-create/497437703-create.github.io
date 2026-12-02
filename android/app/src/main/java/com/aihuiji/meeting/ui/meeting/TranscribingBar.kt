@@ -106,7 +106,6 @@ object RadialV53 {
     /** Scheme C fill to match the main floating orb (Brand400 → Brand700), not a flat dark disc. */
     val ItemFillTop = Palette.Brand400
     val ItemFillBottom = Palette.Brand700
-    val ItemBorder = Color(0x66FFFFFF)
     val ChipFill = Color(0xFF221B37)
     val PaneFill = Color(0xFF252535)
     val PaneBorder = Color(0xFF46485A)
@@ -334,13 +333,13 @@ private fun RadialItem(
     } else {
         Brush.verticalGradient(listOf(RadialV53.ItemFillTop, RadialV53.ItemFillBottom))
     }
+    // No border / stroke / elevation ring — boss: 按钮外勿多一圈.
     Box(
         Modifier
             .offset((ix - half).dp, (iy - half).dp)
             .size(item.dp)
             .clip(CircleShape)
             .background(fill)
-            .border(1.5.dp, RadialV53.ItemBorder, CircleShape)
             .pressable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = tint, modifier = Modifier.size(iconSize.dp)) }
@@ -355,7 +354,7 @@ private fun Orb(model: LiveUiModel?, chrome: BarChrome, onTap: () -> Unit, modif
         BrandLogo(size = (RadialV53.Orb.value * scale).dp)
         if (paused) Box(
             Modifier.align(Alignment.TopStart).offset(6.dp, 6.dp).size(26.dp).clip(CircleShape)
-                .background(RadialV53.ChipFill).border(1.dp, RadialV53.ItemBorder, CircleShape),
+                .background(RadialV53.ChipFill),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Outlined.Pause, null, tint = Palette.Warning, modifier = Modifier.size(16.dp)) }
     }

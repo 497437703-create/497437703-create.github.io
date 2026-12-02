@@ -108,8 +108,16 @@ object PanelLayout {
     const val PANEL_WIDTH_FRACTION = 0.80f
     /** Floor so a tiny display still gets a usable chrome; never a tight max that fights the 80% target. */
     const val PANEL_WIDTH_MIN_DP = 360f
-    /** Soft ceiling as a fraction of width (lets 80% through; only blocks absurd &gt;92% targets). */
-    const val PANEL_WIDTH_MAX_FRAC = 0.92f
+    /**
+     * Soft ceiling for free resize (still allows a bit past 80%). Default placement uses exactly
+     * [PANEL_WIDTH_FRACTION]; do not use a 0.90 “almost full” default that reads as too wide.
+     */
+    const val PANEL_WIDTH_MAX_FRAC = 0.85f
+    /**
+     * Extra shrink on Compose density so chrome (type, paddings, start controls) reads ~0.8× vs the
+     * pre-0.8 design once the panel itself is already 80% wide (老板：整体偏大).
+     */
+    const val BOSS_CHROME_DENSITY_FACTOR = 0.80f
     /** Orb true-dp band — same as the previous adaptive pack; do not enlarge with the 80% panel. */
     const val ORB_TRUE_DP_MIN = 80f
     const val ORB_TRUE_DP_MAX = 120f
@@ -223,6 +231,9 @@ object PanelLayout {
         val controlScale = min(scale, (legacyPanelDp / PRE08_PANEL_WIDTH_DP).coerceAtLeast(0.01f))
         val orbTrueDp = (PRE08_ORB_WINDOW_DP * controlScale).coerceIn(ORB_TRUE_DP_MIN, ORB_TRUE_DP_MAX)
         val orbOverlayDp = orbTrueDp / controlScale
+        // Panel width stays 80% of the screen; chrome density gets an extra 0.8× so type/controls are not huge.
+        val chromeScale = scale * BOSS_CHROME_DENSITY_FACTOR
+        val chromeControlScale = controlScale * BOSS_CHROME_DENSITY_FACTOR
         return OverlaySizing(
             displayClass = klass,
             diagonalInches = diagonal,
@@ -231,9 +242,9 @@ object PanelLayout {
             panelWidthDp = panelDp,
             panelWidthPx = (panelDp * density).roundToInt(),
             scale = scale,
-            overlayDensity = density * scale,
+            overlayDensity = density * chromeScale,
             controlScale = controlScale,
-            controlDensity = density * controlScale,
+            controlDensity = density * chromeControlScale,
             orbWindowOverlayDp = orbOverlayDp,
             orbSizePx = (orbTrueDp * density).roundToInt(),
         )
@@ -255,14 +266,17 @@ object PanelLayout {
         val h: Int
         val x: Int
         val y: Int
+        val maxW = (screenW * PANEL_WIDTH_MAX_FRAC).toInt().coerceAtLeast(minW)
         if (saved.isSet) {
-            w = saved.w.coerceIn(minW, max(minW, screenW))
+            // Free resize is allowed up to PANEL_WIDTH_MAX_FRAC — never restore a near-full-bleed width.
+            w = saved.w.coerceIn(minW, max(minW, maxW))
             h = saved.h.coerceIn(minH, max(minH, maxH))
             x = saved.x.coerceIn(0, max(0, screenW - w))
             y = saved.y.coerceIn(0, max(0, screenH - h))
         } else {
             val targetW = panelWidthPx ?: (spec.defaultWDp * density).toInt()
-            w = min(targetW, (screenW * 0.9f).toInt())
+            // Default = ~80% panel width (panelWidthPx), never the old 90% soft cap.
+            w = min(targetW, maxW)
             h = min((spec.defaultHDp * density).toInt(), (screenH * spec.defaultMaxHFraction).toInt())
             x = (screenW - w) / 2
             val floor = if (spec.aboveNavigation) screenH - bottomInsetPx - (CAPTION_NAV_GAP_DP * density).toInt() else screenH

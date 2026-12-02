@@ -514,7 +514,9 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             val s = gestureStart
             val minW = (spec.minWDp * layoutDensity).toInt()
             val minH = (spec.minHDp * layoutDensity).toInt()
-            val maxW = screenW
+            // Start/caption stay within ~80% intent (soft max); control orb keeps full freedom.
+            val maxW = if (kind == PanelKind.CONTROL) screenW
+            else (screenW * PanelLayout.PANEL_WIDTH_MAX_FRAC).toInt().coerceAtLeast(minW)
             val maxH = (screenH * spec.maxHFraction).toInt()
             var l = s.left
             var t = s.top

@@ -32,7 +32,9 @@ class PanelLayoutTest {
     fun startWindowStaysFlushToTheBottomWhateverTheNavigationInset() {
         val start = PanelLayout.initialRect(PanelLayout.START, BarBounds(), w, h, d, bottomInsetPx = 120)
         assertEquals(h, start.bottom)
-        assertEquals((PanelLayout.START.defaultWDp * d).toInt(), start.width)
+        // Without panelWidthPx, defaultWDp is clamped to PANEL_WIDTH_MAX_FRAC of the screen.
+        val maxW = (w * PanelLayout.PANEL_WIDTH_MAX_FRAC).toInt()
+        assertEquals(minOf((PanelLayout.START.defaultWDp * d).toInt(), maxW), start.width)
         assertEquals((PanelLayout.START.defaultHDp * d).toInt(), start.height)
     }
 
@@ -133,6 +135,8 @@ class PanelLayoutTest {
         assertEquals(1024f, s.panelWidthDp, 0.5f)
         assertEquals(0.80f, s.panelWidthDp / s.widthDp, 0.01f)
         assertTrue(s.orbSizePx / 1.5f in PanelLayout.ORB_TRUE_DP_MIN..PanelLayout.ORB_TRUE_DP_MAX)
+        // Chrome density is an extra 0.8× on top of panel scale so overall chrome is not oversized.
+        assertEquals(s.scale * PanelLayout.BOSS_CHROME_DENSITY_FACTOR, s.overlayDensity / 1.5f, 0.001f)
     }
 
     @Test
