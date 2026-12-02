@@ -55,6 +55,7 @@ import com.aihuiji.meeting.update.UpdateCheckResult
 import com.aihuiji.meeting.core.model.Lang
 import com.aihuiji.meeting.core.model.BarBounds
 import com.aihuiji.meeting.core.model.IconPos
+import com.aihuiji.meeting.core.model.ModelProvider
 import com.aihuiji.meeting.core.model.ScreenSizeClass
 import com.aihuiji.meeting.core.model.HunyuanDefaults
 import com.aihuiji.meeting.core.model.SecretSlot
@@ -120,6 +121,14 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Section(stringResource(R.string.settings_server)) {
                     Text(stringResource(R.string.settings_server_hint), style = Type.Caption)
+                    val active = s.activeProfile
+                    StatusPill(
+                        stringResource(
+                            if (active.demoBackend) R.string.server_connected_demo else R.string.server_connected,
+                            active.resolvedDisplayName(),
+                        ),
+                        Palette.Success,
+                    )
                     s.profiles.sortedBy { it.kind }.forEach { p -> key(p.id) { ProfileEditor(p, active = p.id == s.activeProfileId) } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -255,24 +264,61 @@ private fun ProfileEditor(profile: ServerProfile, active: Boolean) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(Labels.profile(profile.kind)), style = Type.TitleM)
+                    Text(profile.resolvedDisplayName(), style = Type.TitleM)
                     Spacer(Modifier.width(16.dp))
+                    StatusPill(stringResource(Labels.profile(profile.kind)), Palette.Brand400)
+                    Spacer(Modifier.width(12.dp))
                     if (active) StatusPill(stringResource(R.string.profile_active), Palette.Success)
                 }
                 Text(
-                    stringResource(if (profile.isCloud) R.string.profile_hunyuan_cloud_desc else R.string.profile_enterprise_desc),
+                    stringResource(if (profile.isPublicCloud) R.string.profile_public_cloud_desc else R.string.profile_private_cloud_desc),
                     style = Type.Caption,
                 )
             }
-            if (!active) SecondaryButton(stringResource(R.string.profile_use), { container.settings.update { it.copy(activeProfileId = profile.id) } }, height = 64.dp)
+            if (!active) SecondaryButton(
+                stringResource(R.string.profile_use),
+                {
+                    container.settings.update { s ->
+                        s.copy(
+                            activeProfileId = profile.id,
+                            profiles = s.profiles.map { it.copy(isDefault = it.id == profile.id) },
+                        )
+                    }
+                },
+                height = 64.dp,
+            )
         }
-        if (profile.isCloud) {
-            ConfigField(stringResource(R.string.field_app_id), profile.appId, "1250000000") { v -> save { it.copy(appId = v.trim()) } }
-            SecretField(stringResource(R.string.field_secret_id), profile.id, SecretSlot.SECRET_ID)
-            SecretField(stringResource(R.string.field_secret_key), profile.id, SecretSlot.SECRET_KEY)
+        ConfigField(stringResource(R.string.profile_display_name), profile.displayName, stringResource(Labels.profile(profile.kind))) { v ->
+            save { it.copy(displayName = v.trim()) }
+        }
+        Labeled(stringResource(R.string.profile_provider)) {
+            val options = if (profile.isPublicCloud) {
+                listOf(ModelProvider.XCLOUD, ModelProvider.TENCENT, ModelProvider.ALIBABA)
+            } else {
+                listOf(ModelProvider.SCH900S1, ModelProvider.SCH900S2)
+            }
+            options.forEach { prov ->
+                Chip(
+                    stringResource(Labels.provider(prov)),
+                    profile.resolvedProvider() == prov,
+                    { save { it.copy(provider = prov) } },
+                )
+            }
+        }
+        if (profile.isPublicCloud) {
+            if (profile.resolvedProvider() == ModelProvider.TENCENT) {
+                ConfigField(stringResource(R.string.field_app_id), profile.appId, "1250000000") { v -> save { it.copy(appId = v.trim()) } }
+                SecretField(stringResource(R.string.field_secret_id), profile.id, SecretSlot.SECRET_ID)
+                SecretField(stringResource(R.string.field_secret_key), profile.id, SecretSlot.SECRET_KEY)
+            }
             SecretField(stringResource(R.string.field_api_key), profile.id, SecretSlot.API_KEY)
+            if (profile.resolvedProvider() != ModelProvider.TENCENT) {
+                SecretField(stringResource(R.string.field_token), profile.id, SecretSlot.TOKEN)
+            }
             ConfigField(stringResource(R.string.field_llm_url_cloud), profile.llmBaseUrl, stringResource(R.string.default_hint, HunyuanDefaults.CLOUD_LLM_BASE)) { v -> save { it.copy(llmBaseUrl = v.trim()) } }
-            ConfigField(stringResource(R.string.field_asr_engine), profile.asrEngine, stringResource(R.string.default_hint, HunyuanDefaults.CLOUD_ASR_ENGINE_ZH)) { v -> save { it.copy(asrEngine = v.trim()) } }
+            if (profile.resolvedProvider() == ModelProvider.TENCENT) {
+                ConfigField(stringResource(R.string.field_asr_engine), profile.asrEngine, stringResource(R.string.default_hint, HunyuanDefaults.CLOUD_ASR_ENGINE_ZH)) { v -> save { it.copy(asrEngine = v.trim()) } }
+            }
         } else {
             ConfigField(stringResource(R.string.field_onprem_url), profile.baseUrl, stringResource(R.string.field_onprem_url_hint)) { v -> save { it.copy(baseUrl = v.trim()) } }
             ConfigField(stringResource(R.string.field_asr_path), profile.asrPath, stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_ASR_PATH)) { v -> save { it.copy(asrPath = v.trim()) } }
@@ -283,17 +329,17 @@ private fun ProfileEditor(profile: ServerProfile, active: Boolean) {
             ConfigField(
                 stringResource(R.string.field_translation_model),
                 profile.translationModel,
-                stringResource(R.string.default_hint, if (profile.isCloud) HunyuanDefaults.CLOUD_TRANSLATION_MODEL else HunyuanDefaults.ONPREM_TRANSLATION_MODEL),
+                stringResource(R.string.default_hint, if (profile.isPublicCloud) HunyuanDefaults.CLOUD_TRANSLATION_MODEL else HunyuanDefaults.ONPREM_TRANSLATION_MODEL),
                 Modifier.weight(1f),
             ) { v -> save { it.copy(translationModel = v.trim()) } }
             ConfigField(
                 stringResource(R.string.field_summary_model),
                 profile.summaryModel,
-                stringResource(R.string.default_hint, if (profile.isCloud) HunyuanDefaults.CLOUD_SUMMARY_MODEL else HunyuanDefaults.ONPREM_SUMMARY_MODEL),
+                stringResource(R.string.default_hint, if (profile.isPublicCloud) HunyuanDefaults.CLOUD_SUMMARY_MODEL else HunyuanDefaults.ONPREM_SUMMARY_MODEL),
                 Modifier.weight(1f),
             ) { v -> save { it.copy(summaryModel = v.trim()) } }
         }
-        if (profile.isCloud) {
+        if (profile.isPublicCloud) {
             ConfigField(stringResource(R.string.field_share_url), profile.baseUrl, stringResource(R.string.field_onprem_url_hint)) { v -> save { it.copy(baseUrl = v.trim()) } }
         }
         Labeled(stringResource(R.string.field_timeout)) {
@@ -310,7 +356,7 @@ private fun ProfileEditor(profile: ServerProfile, active: Boolean) {
                 result = null
                 scope.launch {
                     val p = container.settings.value.profiles.first { it.id == profile.id }
-                    result = when (val h = container.providers.create(p).gateway.health()) {
+                    result = when (val h = container.providers.open(p).health()) {
                         is HealthResult.Ok -> "$okText · ${h.latencyMs} ms · ${h.capabilities.modelVersion}"
                         is HealthResult.Unavailable -> "$failText · " + (h.error?.let { ProviderErrorText.describe(ctx, it) } ?: h.reason)
                         HealthResult.NotConfigured -> failText
@@ -319,7 +365,7 @@ private fun ProfileEditor(profile: ServerProfile, active: Boolean) {
                 }
             }, height = 64.dp, enabled = !testing)
         }
-        val url = if (profile.isCloud) profile.baseUrl else profile.baseUrl.ifBlank { profile.llmBaseUrl }
+        val url = if (profile.isPublicCloud) profile.baseUrl else profile.baseUrl.ifBlank { profile.llmBaseUrl }
         if (url.startsWith("http://") || profile.llmBaseUrl.startsWith("http://")) {
             Text(stringResource(R.string.profile_cleartext), style = Type.Caption, color = Palette.Warning)
         }

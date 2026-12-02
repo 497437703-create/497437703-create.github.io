@@ -133,13 +133,13 @@ class MeetingController(
     }
 
     /**
-     * With 允许回退到腾讯混元云 on, a meeting set to a live SCH-900S whose health check fails within
-     * [FALLBACK_PROBE_MS] runs on the Hunyuan cloud profile instead (ASR, translation and minutes).
+     * With 「允许回退到公有云」 on, a meeting set to a live 私有云 whose health check fails within
+     * [FALLBACK_PROBE_MS] runs on a configured 公有云 profile instead (ASR, translation and minutes).
      */
     private suspend fun fallbackIfDown(b: ProviderBundle): ProviderBundle {
         val s = settings.value
         if (!s.allowCloudFallback || b.backend != BackendKind.SCH900S_ON_PREM) return b
-        val cloud = s.profiles.firstOrNull { it.isCloud && !it.demoBackend } ?: return b
+        val cloud = s.profiles.firstOrNull { it.isPublicCloud && !it.demoBackend } ?: return b
         val health = withTimeoutOrNull(FALLBACK_PROBE_MS) { b.gateway.health() }
         if (health is HealthResult.Ok) return b
         val fb = providers.create(cloud)

@@ -25,7 +25,7 @@ internal object DemoScript {
         ),
         line(
             "S2", ContentTag.PROGRESS,
-            zh = "语音转写模块已经完成联调，企业内服务的首字延迟在一秒左右。",
+            zh = "语音转写模块已经完成联调，私有云的首字延迟在一秒左右。",
             en = "The transcription module has finished integration testing; first-word latency on the enterprise server is about one second.",
             fr = "Le module de transcription a terminé les tests d'intégration ; la latence du premier mot sur le serveur interne est d'environ une seconde.",
             de = "Das Transkriptionsmodul hat die Integrationstests abgeschlossen; die Latenz bis zum ersten Wort liegt intern bei etwa einer Sekunde.",

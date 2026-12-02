@@ -4,23 +4,44 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 
-/** Where Tencent Hunyuan ASR, translation and minutes run. Both kinds use the same Hunyuan models. */
+/**
+ * Top-level deployment kind shown in UI as 公有云 / 私有云.
+ * Old saves used ENTERPRISE / HUNYUAN_CLOUD (and LENOVO_CLOUD) — migrated via [JsonNames].
+ */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 enum class ProfileKind {
-    /** On-prem Hunyuan on the enterprise Lenovo SCH-900S (Intel Arc B70). */
-    ENTERPRISE,
+    /** On-prem private cloud (SCH-900S1 / SCH-900S2). */
+    @JsonNames("ENTERPRISE")
+    PRIVATE_CLOUD,
 
-    /** Tencent Hunyuan cloud APIs. Settings saved before this option existed called it LENOVO_CLOUD. */
-    @JsonNames("LENOVO_CLOUD")
-    HUNYUAN_CLOUD,
+    /** Hosted public cloud (xCloud / Tencent / Alibaba / …). */
+    @JsonNames("HUNYUAN_CLOUD", "LENOVO_CLOUD")
+    PUBLIC_CLOUD,
+}
+
+/**
+ * Optional vendor / appliance detail (not the daily UI primary label).
+ * Public: xcloud / tencent / alibaba; private: sch900s1 / sch900s2.
+ */
+@Serializable
+enum class ModelProvider {
+    XCLOUD,
+    TENCENT,
+    ALIBABA,
+    SCH900S1,
+    SCH900S2,
+    ;
+
+    val isPublic: Boolean get() = this == XCLOUD || this == TENCENT || this == ALIBABA
+    val isPrivate: Boolean get() = this == SCH900S1 || this == SCH900S2
 }
 
 /** Credentials kept in [com.aihuiji.meeting.data.TokenVault] (Android Keystore), never in settings JSON. */
 enum class SecretSlot(val suffix: String) {
-    /** SCH-900S gateway / model server bearer token. */
+    /** Private-cloud gateway / model server bearer token (also used as generic public-cloud token stub). */
     TOKEN(""),
-    /** Hunyuan OpenAI-compatible API key (cloud translation + minutes). */
+    /** Public-cloud OpenAI-compatible API key (translation + minutes). */
     API_KEY(".apiKey"),
     /** Tencent Cloud SecretId / SecretKey that sign real-time ASR requests. */
     SECRET_ID(".secretId"),
@@ -31,48 +52,87 @@ enum class SecretSlot(val suffix: String) {
 }
 
 /**
- * 服务端档案: one Hunyuan deployment. Blank optional fields fall back to [HunyuanDefaults] for the
- * profile's [kind]; secrets live in the Keystore-backed vault under [SecretSlot.key].
+ * 服务端档案: which model service to talk to.
+ * Blank optional fields fall back to [HunyuanDefaults] for the profile's kind/provider;
+ * secrets live in the Keystore-backed vault under [SecretSlot.key].
  */
 @Serializable
 data class ServerProfile(
     val id: String,
     val kind: ProfileKind,
-    /** On-prem: SCH-900S gateway base URL including port. Cloud: optional share-link service. */
+    /** User-facing name; prefer 「公有云」/「私有云」 or a site name — not SCH / vendor as the only label. */
+    val displayName: String = "",
+    /** Optional vendor / appliance detail. */
+    val provider: ModelProvider? = null,
+    /** On-prem: SCH gateway base URL. Public: optional share-link / entry override. */
     val baseUrl: String = "",
     /** Run the built-in offline demo backend instead (CI, demos, no keys). */
     val demoBackend: Boolean = true,
     /** On-prem: streaming ASR WebSocket path on [baseUrl]. */
     val asrPath: String = "",
-    /** OpenAI-compatible chat endpoint serving the Hunyuan translation / minutes models. */
+    /** OpenAI-compatible chat endpoint for translation / minutes models. */
     val llmBaseUrl: String = "",
-    /** Cloud: Tencent Cloud AppId for real-time ASR (not a secret). */
+    /** Public (Tencent): Cloud AppId for real-time ASR (not a secret). */
     val appId: String = "",
-    /** Cloud: real-time ASR engine (engine_model_type) used for Chinese meetings. */
+    /** Public (Tencent): real-time ASR engine (engine_model_type). */
     val asrEngine: String = "",
     val translationModel: String = "",
     val summaryModel: String = "",
     /** Connect / per-request timeout; minutes generation gets [HunyuanDefaults.SUMMARY_TIMEOUT_FACTOR] times this. */
     val timeoutSec: Int = HunyuanDefaults.TIMEOUT_SEC,
+    /** Marked as the default profile in settings. */
+    val isDefault: Boolean = false,
 ) {
-    val isCloud: Boolean get() = kind == ProfileKind.HUNYUAN_CLOUD
+    val isPublicCloud: Boolean get() = kind == ProfileKind.PUBLIC_CLOUD
+    val isPrivateCloud: Boolean get() = kind == ProfileKind.PRIVATE_CLOUD
+
+    /** @deprecated Prefer [isPublicCloud]; kept for call-site migration. */
+    val isCloud: Boolean get() = isPublicCloud
+
+    fun resolvedProvider(): ModelProvider = provider ?: when (kind) {
+        ProfileKind.PRIVATE_CLOUD -> ModelProvider.SCH900S1
+        ProfileKind.PUBLIC_CLOUD -> ModelProvider.TENCENT
+    }
+
+    fun resolvedDisplayName(): String = displayName.ifBlank {
+        when (kind) {
+            ProfileKind.PRIVATE_CLOUD -> "私有云"
+            ProfileKind.PUBLIC_CLOUD -> "公有云"
+        }
+    }
 
     /** Whether a meeting could start on this profile without further setup (no network check). */
     fun isReady(hasSecret: (SecretSlot) -> Boolean): Boolean = when {
         demoBackend -> true
-        isCloud -> appId.isNotBlank() && hasSecret(SecretSlot.SECRET_ID) && hasSecret(SecretSlot.SECRET_KEY) && hasSecret(SecretSlot.API_KEY)
+        isPublicCloud -> when (resolvedProvider()) {
+            ModelProvider.TENCENT ->
+                appId.isNotBlank() &&
+                    hasSecret(SecretSlot.SECRET_ID) &&
+                    hasSecret(SecretSlot.SECRET_KEY) &&
+                    hasSecret(SecretSlot.API_KEY)
+            ModelProvider.XCLOUD, ModelProvider.ALIBABA ->
+                // Protocol stubs: accept API key or bearer token until real wire adapters land.
+                hasSecret(SecretSlot.API_KEY) || hasSecret(SecretSlot.TOKEN)
+            else -> false
+        }
         else -> baseUrl.isNotBlank() && hasSecret(SecretSlot.TOKEN)
     }
+
     val effectiveAsrPath: String get() = asrPath.ifBlank { HunyuanDefaults.ONPREM_ASR_PATH }
     val effectiveLlmBaseUrl: String
         get() = llmBaseUrl.trim().trimEnd('/').ifBlank {
-            if (isCloud) HunyuanDefaults.CLOUD_LLM_BASE else baseUrl.trim().trimEnd('/').takeIf { it.isNotEmpty() }?.let { "$it/v1" }.orEmpty()
+            if (isPublicCloud) HunyuanDefaults.CLOUD_LLM_BASE
+            else baseUrl.trim().trimEnd('/').takeIf { it.isNotEmpty() }?.let { "$it/v1" }.orEmpty()
         }
     val effectiveAsrEngine: String get() = asrEngine.ifBlank { HunyuanDefaults.CLOUD_ASR_ENGINE_ZH }
     val effectiveTranslationModel: String
-        get() = translationModel.ifBlank { if (isCloud) HunyuanDefaults.CLOUD_TRANSLATION_MODEL else HunyuanDefaults.ONPREM_TRANSLATION_MODEL }
+        get() = translationModel.ifBlank {
+            if (isPublicCloud) HunyuanDefaults.CLOUD_TRANSLATION_MODEL else HunyuanDefaults.ONPREM_TRANSLATION_MODEL
+        }
     val effectiveSummaryModel: String
-        get() = summaryModel.ifBlank { if (isCloud) HunyuanDefaults.CLOUD_SUMMARY_MODEL else HunyuanDefaults.ONPREM_SUMMARY_MODEL }
+        get() = summaryModel.ifBlank {
+            if (isPublicCloud) HunyuanDefaults.CLOUD_SUMMARY_MODEL else HunyuanDefaults.ONPREM_SUMMARY_MODEL
+        }
 }
 
 object HunyuanDefaults {
@@ -88,6 +148,26 @@ object HunyuanDefaults {
     const val ONPREM_ASR_PATH = "/v1/asr/stream"
     const val ONPREM_TRANSLATION_MODEL = "Hunyuan-MT-7B"
     const val ONPREM_SUMMARY_MODEL = "Hunyuan-A13B-Instruct"
+}
+
+/** Built-in templates shipped with a fresh install (ids stable for TokenVault). */
+object ProfileTemplates {
+    val PRIVATE = ServerProfile(
+        id = "enterprise",
+        kind = ProfileKind.PRIVATE_CLOUD,
+        displayName = "私有云",
+        provider = ModelProvider.SCH900S1,
+        demoBackend = true,
+        isDefault = true,
+    )
+    val PUBLIC = ServerProfile(
+        id = "hunyuan-cloud",
+        kind = ProfileKind.PUBLIC_CLOUD,
+        displayName = "公有云",
+        provider = ModelProvider.TENCENT,
+        demoBackend = true,
+    )
+    val defaults: List<ServerProfile> get() = listOf(PRIVATE, PUBLIC)
 }
 
 @Serializable
@@ -114,12 +194,12 @@ data class IconPos(val x: Int = -1, val y: Int = -1) {
 @Serializable
 data class AppSettings(
     val onboardingDone: Boolean = false,
-    val profiles: List<ServerProfile> = listOf(
-        ServerProfile(id = "enterprise", kind = ProfileKind.ENTERPRISE),
-        ServerProfile(id = "hunyuan-cloud", kind = ProfileKind.HUNYUAN_CLOUD),
-    ),
-    val activeProfileId: String = "enterprise",
-    /** Falling back from SCH-900S to Hunyuan cloud sends data off-premises: off unless an admin allows it. */
+    val profiles: List<ServerProfile> = ProfileTemplates.defaults,
+    val activeProfileId: String = ProfileTemplates.PRIVATE.id,
+    /**
+     * Allow falling back from unreachable 私有云 to a configured 公有云 profile.
+     * Off by default — data leaving the enterprise network needs admin consent.
+     */
     val allowCloudFallback: Boolean = false,
     val primaryLang: Lang = Lang.ZH,
     val autoDetect: Boolean = false,

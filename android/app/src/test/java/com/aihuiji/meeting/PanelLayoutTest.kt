@@ -141,14 +141,14 @@ class PanelLayoutTest {
 
     @Test
     fun backendReadinessDrivesTheGreenDot() {
-        val demo = ServerProfile(id = "e", kind = ProfileKind.ENTERPRISE, demoBackend = true)
+        val demo = ServerProfile(id = "e", kind = ProfileKind.PRIVATE_CLOUD, demoBackend = true)
         assertTrue(demo.isReady { false })
         val onPrem = demo.copy(demoBackend = false)
         assertTrue(!onPrem.isReady { true })
         val configured = onPrem.copy(baseUrl = "https://sch900s.corp.local:8443")
         assertTrue(!configured.isReady { false })
         assertTrue(configured.isReady { it == SecretSlot.TOKEN })
-        val cloud = ServerProfile(id = "c", kind = ProfileKind.HUNYUAN_CLOUD, demoBackend = false, appId = "1250000000")
+        val cloud = ServerProfile(id = "c", kind = ProfileKind.PUBLIC_CLOUD, demoBackend = false, appId = "1250000000")
         assertTrue(!cloud.isReady { it == SecretSlot.API_KEY })
         assertTrue(cloud.isReady { true })
         assertTrue(!cloud.copy(appId = "").isReady { true })

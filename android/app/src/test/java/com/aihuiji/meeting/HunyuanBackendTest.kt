@@ -8,6 +8,7 @@ import com.aihuiji.meeting.core.model.LinkState
 import com.aihuiji.meeting.core.model.MeetingMode
 import com.aihuiji.meeting.core.model.MeetingRecord
 import com.aihuiji.meeting.core.model.MeetingState
+import com.aihuiji.meeting.core.model.ModelProvider
 import com.aihuiji.meeting.core.model.ProfileKind
 import com.aihuiji.meeting.core.model.SecretSlot
 import com.aihuiji.meeting.core.model.Segment
@@ -334,16 +335,18 @@ class HunyuanBackendTest {
     @Test
     fun factoryHonoursTheUsersChoice() = runBlocking {
         val factory = ProviderFactory(spoolDir) { _, _ -> null }
-        assertEquals(BackendKind.DEMO, factory.create(ServerProfile("enterprise", ProfileKind.ENTERPRISE)).backend)
-        val onPrem = factory.create(ServerProfile("enterprise", ProfileKind.ENTERPRISE, demoBackend = false))
+        assertEquals(BackendKind.DEMO, factory.create(ServerProfile("enterprise", ProfileKind.PRIVATE_CLOUD)).backend)
+        val onPrem = factory.create(ServerProfile("enterprise", ProfileKind.PRIVATE_CLOUD, demoBackend = false))
         assertEquals(BackendKind.SCH900S_ON_PREM, onPrem.backend)
         val h1 = onPrem.gateway.health() as HealthResult.Unavailable
         assertEquals(ProviderErrorKind.NOT_CONFIGURED, h1.error?.kind)
-        val cloud = factory.create(ServerProfile("hunyuan-cloud", ProfileKind.HUNYUAN_CLOUD, demoBackend = false))
+        val cloud = factory.create(ServerProfile("hunyuan-cloud", ProfileKind.PUBLIC_CLOUD, demoBackend = false))
         assertEquals(BackendKind.HUNYUAN_CLOUD, cloud.backend)
         val h2 = cloud.gateway.health() as HealthResult.Unavailable
         assertEquals(ProviderErrorKind.NOT_CONFIGURED, h2.error?.kind)
         assertFalse(h2.error!!.onPrem)
+        val gateway = factory.open(ServerProfile("enterprise", ProfileKind.PRIVATE_CLOUD))
+        assertEquals(ProfileKind.PRIVATE_CLOUD, gateway.profile.kind)
     }
 
     @Test
@@ -384,7 +387,7 @@ class HunyuanBackendTest {
                 }
             }
         }
-        val profile = ServerProfile("enterprise", ProfileKind.ENTERPRISE, baseUrl = server.url("/").toString().trimEnd('/'), demoBackend = false)
+        val profile = ServerProfile("enterprise", ProfileKind.PRIVATE_CLOUD, baseUrl = server.url("/").toString().trimEnd('/'), demoBackend = false)
         val bundle = ProviderFactory(spoolDir) { _, slot -> if (slot == SecretSlot.TOKEN) "t0k" else null }.create(profile)
         assertEquals(BackendKind.SCH900S_ON_PREM, bundle.backend)
 
@@ -419,13 +422,17 @@ class HunyuanBackendTest {
 
     @Test
     fun onPremDefaultsDeriveFromTheGatewayAddress() {
-        val p = ServerProfile("enterprise", ProfileKind.ENTERPRISE, baseUrl = "https://sch900s.corp.local:8443/")
+        val p = ServerProfile("enterprise", ProfileKind.PRIVATE_CLOUD, baseUrl = "https://sch900s.corp.local:8443/")
         assertEquals("https://sch900s.corp.local:8443/v1", p.effectiveLlmBaseUrl)
         assertEquals("/v1/asr/stream", p.effectiveAsrPath)
         assertEquals("Hunyuan-MT-7B", p.effectiveTranslationModel)
-        val c = ServerProfile("hunyuan-cloud", ProfileKind.HUNYUAN_CLOUD)
+        assertEquals(ModelProvider.SCH900S1, p.resolvedProvider())
+        assertEquals("私有云", p.resolvedDisplayName())
+        val c = ServerProfile("hunyuan-cloud", ProfileKind.PUBLIC_CLOUD)
         assertEquals("https://api.hunyuan.cloud.tencent.com/v1", c.effectiveLlmBaseUrl)
         assertEquals("hunyuan-turbos-latest", c.effectiveSummaryModel)
+        assertEquals(ModelProvider.TENCENT, c.resolvedProvider())
+        assertEquals("公有云", c.resolvedDisplayName())
     }
 
     @Test
@@ -434,8 +441,21 @@ class HunyuanBackendTest {
         val old = """{"profiles":[{"id":"enterprise","kind":"ENTERPRISE","baseUrl":"https://sch900s.corp.local"},
             {"id":"lenovo-cloud","kind":"LENOVO_CLOUD"}],"activeProfileId":"lenovo-cloud","captionBar":{"x":1,"y":2,"w":3,"h":4}}"""
         val s = json.decodeFromString(AppSettings.serializer(), old)
-        assertEquals(ProfileKind.HUNYUAN_CLOUD, s.activeProfile.kind)
+        assertEquals(ProfileKind.PUBLIC_CLOUD, s.activeProfile.kind)
         assertEquals(3, s.captionBar.w)
-        assertNotNull(s.profile(ProfileKind.ENTERPRISE))
+        assertNotNull(s.profile(ProfileKind.PRIVATE_CLOUD))
+    }
+
+    @Test
+    fun xcloudAndAlibabaStubsAcceptApiKeyOrToken() {
+        val xcloud = ServerProfile("x", ProfileKind.PUBLIC_CLOUD, provider = ModelProvider.XCLOUD, demoBackend = false)
+        assertTrue(xcloud.isReady { it == SecretSlot.API_KEY })
+        assertTrue(xcloud.isReady { it == SecretSlot.TOKEN })
+        assertTrue(!xcloud.isReady { false })
+        val alibaba = ServerProfile("a", ProfileKind.PUBLIC_CLOUD, provider = ModelProvider.ALIBABA, demoBackend = false)
+        assertTrue(alibaba.isReady { it == SecretSlot.API_KEY })
+        val sch2 = ServerProfile("p", ProfileKind.PRIVATE_CLOUD, provider = ModelProvider.SCH900S2, baseUrl = "https://sch", demoBackend = false)
+        assertEquals(ModelProvider.SCH900S2, sch2.resolvedProvider())
+        assertTrue(sch2.isReady { it == SecretSlot.TOKEN })
     }
 }

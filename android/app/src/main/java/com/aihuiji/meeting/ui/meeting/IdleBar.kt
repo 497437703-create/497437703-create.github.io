@@ -72,6 +72,7 @@ import com.aihuiji.meeting.ui.components.BigSwitch
 import com.aihuiji.meeting.ui.components.BrandLogo
 import com.aihuiji.meeting.ui.components.Chip
 import com.aihuiji.meeting.ui.components.SecondaryButton
+import com.aihuiji.meeting.ui.components.StatusPill
 import com.aihuiji.meeting.ui.labels.Labels
 import com.aihuiji.meeting.ui.theme.Palette
 import com.aihuiji.meeting.ui.theme.Type
@@ -173,7 +174,16 @@ private fun IdleToolbar(
                 Spacer(Modifier.width(12.dp))
                 if (medium) {
                     Text(stringResource(R.string.app_name), style = Type.Label.copy(fontSize = 28.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+                    Spacer(Modifier.width(16.dp))
                 }
+                val profile = settings.activeProfile
+                StatusPill(
+                    stringResource(
+                        if (profile.demoBackend) R.string.server_connected_demo else R.string.server_connected,
+                        profile.resolvedDisplayName(),
+                    ),
+                    Palette.Success,
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 val targets = if (settings.translationEnabled) settings.targetLangs.filter { it != settings.primaryLang }.joinToString("·") { it.tag } else ""

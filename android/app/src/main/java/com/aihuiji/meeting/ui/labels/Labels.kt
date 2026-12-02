@@ -25,6 +25,7 @@ import com.aihuiji.meeting.core.model.CardType
 import com.aihuiji.meeting.core.model.CaptionRows
 import com.aihuiji.meeting.core.model.CaptionSize
 import com.aihuiji.meeting.core.model.MarkTag
+import com.aihuiji.meeting.core.model.ModelProvider
 import com.aihuiji.meeting.core.model.ProfileKind
 import com.aihuiji.meeting.core.model.Speaker
 import com.aihuiji.meeting.core.model.TranslationDisplay
@@ -115,8 +116,17 @@ object Labels {
 
     @StringRes
     fun profile(kind: ProfileKind): Int = when (kind) {
-        ProfileKind.ENTERPRISE -> R.string.profile_enterprise
-        ProfileKind.HUNYUAN_CLOUD -> R.string.profile_hunyuan_cloud
+        ProfileKind.PRIVATE_CLOUD -> R.string.profile_private_cloud
+        ProfileKind.PUBLIC_CLOUD -> R.string.profile_public_cloud
+    }
+
+    @StringRes
+    fun provider(provider: ModelProvider): Int = when (provider) {
+        ModelProvider.XCLOUD -> R.string.provider_xcloud
+        ModelProvider.TENCENT -> R.string.provider_tencent
+        ModelProvider.ALIBABA -> R.string.provider_alibaba
+        ModelProvider.SCH900S1 -> R.string.provider_sch900s1
+        ModelProvider.SCH900S2 -> R.string.provider_sch900s2
     }
 
     @StringRes
