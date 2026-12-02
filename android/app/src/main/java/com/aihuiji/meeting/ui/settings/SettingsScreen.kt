@@ -120,7 +120,6 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Section(stringResource(R.string.settings_server)) {
-                    Text(stringResource(R.string.settings_server_hint), style = Type.Caption)
                     val active = s.activeProfile
                     StatusPill(
                         stringResource(
@@ -130,12 +129,8 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit) {
                         Palette.Success,
                     )
                     s.profiles.sortedBy { it.kind }.forEach { p -> key(p.id) { ProfileEditor(p, active = p.id == s.activeProfileId) } }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.settings_fallback), style = Type.Label)
-                            Text(stringResource(R.string.settings_fallback_hint), style = Type.Caption, color = Palette.Warning)
-                        }
-                        BigSwitch(s.allowCloudFallback, { v -> update { it.copy(allowCloudFallback = v) } })
+                    SwitchRow(stringResource(R.string.settings_fallback), s.allowCloudFallback) { v ->
+                        update { it.copy(allowCloudFallback = v) }
                     }
                 }
                 Section(stringResource(R.string.settings_meeting_defaults)) {
@@ -262,18 +257,12 @@ private fun ProfileEditor(profile: ServerProfile, active: Boolean) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(profile.resolvedDisplayName(), style = Type.TitleM)
-                    Spacer(Modifier.width(16.dp))
-                    StatusPill(stringResource(Labels.profile(profile.kind)), Palette.Brand400)
-                    Spacer(Modifier.width(12.dp))
-                    if (active) StatusPill(stringResource(R.string.profile_active), Palette.Success)
-                }
-                Text(
-                    stringResource(if (profile.isPublicCloud) R.string.profile_public_cloud_desc else R.string.profile_private_cloud_desc),
-                    style = Type.Caption,
-                )
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(profile.resolvedDisplayName(), style = Type.TitleM)
+                Spacer(Modifier.width(16.dp))
+                StatusPill(stringResource(Labels.profile(profile.kind)), Palette.Brand400)
+                Spacer(Modifier.width(12.dp))
+                if (active) StatusPill(stringResource(R.string.profile_active), Palette.Success)
             }
             if (!active) SecondaryButton(
                 stringResource(R.string.profile_use),

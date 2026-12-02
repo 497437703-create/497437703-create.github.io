@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261203.002",
-  "versionCode": 61203002,
-  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-tencent-lab.apk",
-  "sha256": "9d36268ae0b636b34e7cdaa4e5c6851695b90398e2de634edb08e22b703e55d7",
-  "notes": "AI 会记测试默认：公有云→腾讯，私有云→实验室 SCH-900S1 Arc B70；xCloud 可选非默认；地址/凭证占位待 Owner 粘贴；v20261203.002。",
+  "versionName": "v20261203.003",
+  "versionCode": 61203003,
+  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-settings-clean.apk",
+  "sha256": "653910df94a346a7e246b305108db22d73dc7c59423bfaf9f1a02fb9e4c7839f",
+  "notes": "AI 会记设置精简：AI 服务去掉说明长文，只留可操作控件；v20261203.003。",
   "minSdk": 28
 }
