@@ -73,9 +73,12 @@ object PanelLayout {
         maxHFraction = 0.85f, defaultMaxHFraction = 0.42f, centered = false,
     )
 
-    /** 转写中 v3 content style; width follows the same adaptive panel width as the start window. */
+    /**
+     * 转写中 v3 content style; width follows the adaptive panel width. Default height shows ~2 caption
+     * lines at the bottom (bilingual = source on top + translation below as those two lines).
+     */
     val CAPTION = PanelSpec(
-        minWDp = 360, minHDp = 130, defaultWDp = PRE08_PANEL_WIDTH_DP.toInt(), defaultHDp = 187,
+        minWDp = 360, minHDp = 140, defaultWDp = PRE08_PANEL_WIDTH_DP.toInt(), defaultHDp = 200,
         maxHFraction = 0.5f, defaultMaxHFraction = 0.5f, centered = false, aboveNavigation = true,
     )
 
@@ -86,10 +89,10 @@ object PanelLayout {
         maxHFraction = 1f, defaultMaxHFraction = 1f, centered = false,
     )
 
-    /** Room the radial menu (and its status chip) needs around the collapsed orb window. */
-    const val RADIAL_EXT_LEFT_DP = 240
-    const val RADIAL_EXT_TOP_DP = 190
-    const val RADIAL_EXT_BOTTOM_DP = 130
+    /** Room the radial menu needs around the collapsed orb (matches RadialV53 extents at scale 1). */
+    const val RADIAL_EXT_LEFT_DP = 280
+    const val RADIAL_EXT_TOP_DP = 220
+    const val RADIAL_EXT_BOTTOM_DP = 200
 
     /** Orb centre sits near the right edge and 40% down the display. */
     const val ORB_MARGIN_RIGHT_DP = 24
@@ -280,9 +283,12 @@ object PanelLayout {
         orbWindowDp: Float = ORB_WINDOW_DP.toFloat(),
     ): PxRect {
         val size = (orbWindowDp * density).roundToInt().coerceAtLeast(1)
-        val minX = (RADIAL_EXT_LEFT_DP * density).toInt()
-        val minY = (RADIAL_EXT_TOP_DP * density).toInt()
-        val maxY = max(minY, screenH - size - (RADIAL_EXT_BOTTOM_DP * density).toInt())
+        // Radial extents in Compose scale with LocalOrbWindowDp / OrbWindow; keep the same factor here
+        // so the close satellite is never clipped when the orb is floored to 80 true-dp.
+        val extScale = (orbWindowDp / ORB_WINDOW_DP).coerceAtLeast(1f)
+        val minX = (RADIAL_EXT_LEFT_DP * extScale * density).toInt()
+        val minY = (RADIAL_EXT_TOP_DP * extScale * density).toInt()
+        val maxY = max(minY, screenH - size - (RADIAL_EXT_BOTTOM_DP * extScale * density).toInt())
         val x: Int
         val y: Int
         if (saved.isSet && saved.w == size) {

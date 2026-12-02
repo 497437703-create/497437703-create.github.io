@@ -123,7 +123,8 @@ data class AppSettings(
     val allowCloudFallback: Boolean = false,
     val primaryLang: Lang = Lang.ZH,
     val autoDetect: Boolean = false,
-    val translationEnabled: Boolean = false,
+    /** On by default so the caption bar shows source on top and translation below (老板反馈). */
+    val translationEnabled: Boolean = true,
     val targetLangs: List<Lang> = listOf(Lang.EN),
     val translationDisplay: TranslationDisplay = TranslationDisplay.INTERLEAVED,
     val captionSize: CaptionSize = CaptionSize.M,

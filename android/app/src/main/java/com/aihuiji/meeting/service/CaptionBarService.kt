@@ -494,9 +494,10 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             if (kind == PanelKind.CONTROL) {
                 val cw = barRect.width()
                 val ch = barRect.height()
-                val minX = (PanelLayout.RADIAL_EXT_LEFT_DP * layoutDensity).toInt()
-                val minY = (PanelLayout.RADIAL_EXT_TOP_DP * layoutDensity).toInt()
-                val maxY = max(minY, screenH - ch - (PanelLayout.RADIAL_EXT_BOTTOM_DP * layoutDensity).toInt())
+                val extScale = (sizing.orbWindowOverlayDp / PanelLayout.ORB_WINDOW_DP).coerceAtLeast(1f)
+                val minX = (PanelLayout.RADIAL_EXT_LEFT_DP * extScale * layoutDensity).toInt()
+                val minY = (PanelLayout.RADIAL_EXT_TOP_DP * extScale * layoutDensity).toInt()
+                val maxY = max(minY, screenH - ch - (PanelLayout.RADIAL_EXT_BOTTOM_DP * extScale * layoutDensity).toInt())
                 val orbLeft = (s.right - cw + dx).roundToInt().coerceIn(min(minX, max(0, screenW - cw)), max(0, screenW - cw))
                 val orbTop = (s.top + fitTop + dy).roundToInt().coerceIn(minY, maxY)
                 val right = orbLeft + cw

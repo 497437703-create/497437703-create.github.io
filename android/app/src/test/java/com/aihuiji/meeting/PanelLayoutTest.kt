@@ -44,7 +44,7 @@ class PanelLayoutTest {
             PanelLayout.CAPTION, BarBounds(), w, h, d, bottomInsetPx = nav, panelWidthPx = panelPx,
         )
         assertEquals(panelPx, bar.width)
-        assertEquals(187 * 2, bar.height)
+        assertEquals(200 * 2, bar.height)
         assertEquals((w - bar.width) / 2, bar.left)
         assertEquals(h - nav - PanelLayout.CAPTION_NAV_GAP_DP * 2, bar.bottom)
     }

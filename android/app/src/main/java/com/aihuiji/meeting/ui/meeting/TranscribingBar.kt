@@ -80,8 +80,10 @@ object TranscribingV3 {
     val BarBorder = Color(0xFF585C6E)
     val BarRadius = 24.dp
     val BarPadX = 31.dp
-    /** (187 dp bar - 2 lines x 68 dp pitch) / 2. */
-    val BarPadY = 25.dp
+    /** Room for ~2 bilingual caption blocks (source + translation) with the status chip above. */
+    val BarPadY = 16.dp
+    val StatusChipTop = 10.dp
+    val StatusChipEnd = 16.dp
 }
 
 /** Overlay-dp size of the orb window; provided by CaptionBarService from adaptive sizing. */
@@ -91,16 +93,20 @@ val LocalOrbWindowDp = compositionLocalOf { 112f }
 object RadialV53 {
     val OrbWindow = 112.dp
     val Orb = 104.dp
-    val Radius = 112.dp
-    val Item = 56.dp
-    val ExtLeft = 240.dp
-    val ExtTop = 190.dp
-    val ExtBottom = 130.dp
+    /** Orbit radius and satellite size — larger/readable; extents scale with [LocalOrbWindowDp]. */
+    val Radius = 128.dp
+    val Item = 72.dp
+    val Icon = 36.dp
+    val ExtLeft = 280.dp
+    val ExtTop = 220.dp
+    val ExtBottom = 200.dp
     val PaneGap = 13.dp
     val PaneWidth = 460.dp
 
-    val ItemFill = Color(0xFF2B2760)
-    val ItemBorder = Color(0x80B9A6F5)
+    /** Scheme C fill to match the main floating orb (Brand400 → Brand700), not a flat dark disc. */
+    val ItemFillTop = Palette.Brand400
+    val ItemFillBottom = Palette.Brand700
+    val ItemBorder = Color(0x66FFFFFF)
     val ChipFill = Color(0xFF221B37)
     val PaneFill = Color(0xFF252535)
     val PaneBorder = Color(0xFF46485A)
@@ -121,20 +127,34 @@ fun CaptionBarContent(model: LiveUiModel, actions: BarActions, chrome: BarChrome
             .border(1.dp, TranscribingV3.BarBorder, shape)
             .then(chrome.move(null)),
     ) {
+        // Captions sit on the bottom of the window (newest at the bottom); status chip stays top-right
+        // so it does not fight the system clock outside the overlay.
         CaptionList(
             segments = model.record.segments,
             speakers = model.speakers,
             activeSpeakerId = model.live.activeSpeakerId,
             style = model.captionStyle(),
             onLongPress = actions.segmentMenu,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = TranscribingV3.BarPadX, vertical = TranscribingV3.BarPadY),
-            userScroll = false,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 44.dp),
+            contentPadding = PaddingValues(
+                horizontal = TranscribingV3.BarPadX,
+                vertical = TranscribingV3.BarPadY,
+            ),
+            userScroll = true,
             empty = { BarListening(model) },
+        )
+        CaptionStatusChip(
+            model,
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = TranscribingV3.StatusChipTop, end = TranscribingV3.StatusChipEnd),
         )
         LinkBanner(model.live.link, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
         ServiceErrorBanner(model.live.serviceError, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp, start = 20.dp, end = 20.dp))
-        ResizeGrips(chrome, visible = false, grab = 18.dp, cornerGrab = 30.dp)
+        // Free drag (above) + visible resize grips by default (boss feedback).
+        ResizeGrips(chrome, visible = true, grab = 22.dp, cornerGrab = 36.dp)
     }
 }
 
@@ -169,7 +189,9 @@ fun CaptionControlContent(
     val open = expanded && !minimized && model != null
     LaunchedEffect(open) { if (!open) sub = null }
     LaunchedEffect(minimized) { if (minimized) expanded = false }
-    val topExtPx = if (open) with(LocalDensity.current) { RadialV53.ExtTop.roundToPx() } else 0
+    val orbScale = LocalOrbWindowDp.current / RadialV53.OrbWindow.value
+    val extTop = (RadialV53.ExtTop.value * orbScale).dp
+    val topExtPx = if (open) with(LocalDensity.current) { extTop.roundToPx() } else 0
 
     Box(modifier.fillMaxSize()) {
         Row(
@@ -180,7 +202,7 @@ fun CaptionControlContent(
             verticalAlignment = Alignment.Top,
         ) {
             if (open && sub != null && model != null) {
-                PaneCard(Modifier.padding(top = RadialV53.ExtTop).width(RadialV53.PaneWidth).heightIn(max = 440.dp)) {
+                PaneCard(Modifier.padding(top = extTop).width(RadialV53.PaneWidth).heightIn(max = 440.dp)) {
                     Box(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
                         when (sub) {
                             BarMenu.LANGUAGE -> LanguageMenu(model)
@@ -234,15 +256,19 @@ private fun RadialBox(
 ) {
     val winDp = LocalOrbWindowDp.current
     val win = winDp.dp
-    val w = if (open) RadialV53.ExtLeft + win else win
-    val h = if (open) RadialV53.ExtTop + win + RadialV53.ExtBottom else win
+    val s = winDp / RadialV53.OrbWindow.value
+    // Extents scale with the orb window so satellites (especially 关闭) are never clipped.
+    val extLeft = (RadialV53.ExtLeft.value * s).dp
+    val extTop = (RadialV53.ExtTop.value * s).dp
+    val extBottom = (RadialV53.ExtBottom.value * s).dp
+    val w = if (open) extLeft + win else win
+    val h = if (open) extTop + win + extBottom else win
     val cx = w.value - win.value / 2f
-    val cy = (if (open) RadialV53.ExtTop.value else 0f) + win.value / 2f
+    val cy = (if (open) extTop.value else 0f) + win.value / 2f
     Box(Modifier.size(w, h)) {
         AnimatedVisibility(open, enter = fadeIn(tween(160)), exit = fadeOut(tween(80))) {
             if (model != null) Box(Modifier.size(w, h)) {
-                Connectors(cx, cy)
-                StatusChip(model, Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = (cy - 245f).coerceAtLeast(0f).dp))
+                Connectors(cx, cy, s)
                 val paused = model.live.isPaused
                 RadialItem(
                     cx, cy, SlotPause,
@@ -264,24 +290,26 @@ private fun RadialBox(
 }
 
 @Composable
-private fun Connectors(cx: Float, cy: Float) {
+private fun Connectors(cx: Float, cy: Float, scale: Float) {
     Canvas(Modifier.fillMaxSize()) {
         val c = Offset(cx.dp.toPx(), cy.dp.toPx())
+        val inner = (RadialV53.Item.value * 0.55f * scale).dp.toPx()
+        val outer = (RadialV53.Radius.value * 0.72f * scale).dp.toPx()
         for (slot in listOf(SlotPause, SlotLanguage, SlotFont, SlotMinimize, SlotClose)) {
             val a = slot.angleDeg * PI / 180.0
             val dx = cos(a).toFloat()
             val dy = -sin(a).toFloat()
             drawLine(
                 Color(0x40FFFFFF),
-                Offset(c.x + dx * 56.dp.toPx(), c.y + dy * 56.dp.toPx()),
-                Offset(c.x + dx * 84.dp.toPx(), c.y + dy * 84.dp.toPx()),
+                Offset(c.x + dx * inner, c.y + dy * inner),
+                Offset(c.x + dx * outer, c.y + dy * outer),
                 strokeWidth = 1.dp.toPx(),
             )
         }
     }
 }
 
-/** A round action at [slot] around the orb with its dark label pill. Both are centred on their anchor points. */
+/** Icon-only satellite; scheme C gradient matches the main orb. */
 @Composable
 private fun RadialItem(
     cx: Float,
@@ -295,21 +323,27 @@ private fun RadialItem(
 ) {
     val scale = LocalOrbWindowDp.current / RadialV53.OrbWindow.value
     val radius = RadialV53.Radius.value * scale
-    val item = (RadialV53.Item.value * scale).coerceAtLeast(48f)
+    val item = (RadialV53.Item.value * scale).coerceAtLeast(56f)
+    val iconSize = (RadialV53.Icon.value * scale).coerceAtLeast(28f)
     val a = slot.angleDeg * PI / 180.0
     val ix = cx + radius * cos(a).toFloat()
     val iy = cy - radius * sin(a).toFloat()
     val half = item / 2f
+    val fill = if (selected) {
+        Brush.verticalGradient(listOf(Palette.Brand400, Palette.Brand700))
+    } else {
+        Brush.verticalGradient(listOf(RadialV53.ItemFillTop, RadialV53.ItemFillBottom))
+    }
     Box(
         Modifier
             .offset((ix - half).dp, (iy - half).dp)
             .size(item.dp)
             .clip(CircleShape)
-            .background(if (selected) Palette.Brand500 else RadialV53.ItemFill)
-            .border(1.dp, RadialV53.ItemBorder, CircleShape)
+            .background(fill)
+            .border(1.5.dp, RadialV53.ItemBorder, CircleShape)
             .pressable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = tint, modifier = Modifier.size(28.dp)) }
+    ) { Icon(icon, label, tint = tint, modifier = Modifier.size(iconSize.dp)) }
 }
 
 @Composable
@@ -327,8 +361,9 @@ private fun Orb(model: LiveUiModel?, chrome: BarChrome, onTap: () -> Unit, modif
     }
 }
 
+/** Meeting elapsed / recording chip — lives on the caption bar top-right (not near the system clock). */
 @Composable
-private fun StatusChip(model: LiveUiModel, modifier: Modifier) {
+fun CaptionStatusChip(model: LiveUiModel, modifier: Modifier = Modifier) {
     val paused = model.live.isPaused
     val blink by rememberInfiniteTransition(label = "rec").animateFloat(
         initialValue = 1f,
@@ -340,21 +375,21 @@ private fun StatusChip(model: LiveUiModel, modifier: Modifier) {
         modifier
             .clip(RoundedCornerShape(10.dp))
             .background(RadialV53.ChipFill)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(12.dp).clip(CircleShape).alpha(if (paused) 1f else blink).background(if (paused) Palette.Warning else Palette.Danger))
-        Spacer(Modifier.width(10.dp))
+        Box(Modifier.size(10.dp).clip(CircleShape).alpha(if (paused) 1f else blink).background(if (paused) Palette.Warning else Palette.Danger))
+        Spacer(Modifier.width(8.dp))
         Text(
             stringResource(if (paused) R.string.state_paused else R.string.state_recording),
-            style = Type.Label.copy(fontSize = 19.sp),
+            style = Type.Label.copy(fontSize = 16.sp),
             maxLines = 1,
             softWrap = false,
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             formatClock(model.live.elapsedMs),
-            style = Type.Label.copy(fontSize = 19.sp, fontFeatureSettings = "tnum"),
+            style = Type.Label.copy(fontSize = 16.sp, fontFeatureSettings = "tnum"),
             color = RadialV53.TimerGray,
             maxLines = 1,
             softWrap = false,

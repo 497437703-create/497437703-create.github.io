@@ -165,7 +165,12 @@ fun CaptionList(
             contentPadding = contentPadding,
             reverseLayout = true,
             userScrollEnabled = userScroll,
-            verticalArrangement = Arrangement.spacedBy(if (style.bar) 0.dp else if (style.wide) 32.dp else 22.dp, Alignment.Bottom),
+            // Bar mode: pack flush to the bottom with ~2 default visible lines (window height).
+            verticalArrangement = if (style.bar) {
+                Arrangement.Bottom
+            } else {
+                Arrangement.spacedBy(if (style.wide) 32.dp else 22.dp, Alignment.Bottom)
+            },
         ) {
             items(newestFirst, key = { it.id }) { seg ->
                 CaptionBlock(
