@@ -176,14 +176,9 @@ private fun IdleToolbar(
                     Text(stringResource(R.string.app_name), style = Type.Label.copy(fontSize = 28.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
                     Spacer(Modifier.width(16.dp))
                 }
+                // One kind label + status light only (no「已连接 / 演示 / 使用中」).
                 val profile = settings.activeProfile
-                StatusPill(
-                    stringResource(
-                        if (profile.demoBackend) R.string.server_connected_demo else R.string.server_connected,
-                        profile.resolvedDisplayName(),
-                    ),
-                    Palette.Success,
-                )
+                StatusPill(profile.resolvedDisplayName(), Palette.Success)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 val targets = if (settings.translationEnabled) settings.targetLangs.filter { it != settings.primaryLang }.joinToString("·") { it.tag } else ""

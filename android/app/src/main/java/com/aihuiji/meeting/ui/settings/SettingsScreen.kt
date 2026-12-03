@@ -120,14 +120,6 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Section(stringResource(R.string.settings_server)) {
-                    val active = s.activeProfile
-                    StatusPill(
-                        stringResource(
-                            if (active.demoBackend) R.string.server_connected_demo else R.string.server_connected,
-                            active.resolvedDisplayName(),
-                        ),
-                        Palette.Success,
-                    )
                     s.profiles.sortedBy { it.kind }.forEach { p -> key(p.id) { ProfileEditor(p, active = p.id == s.activeProfileId) } }
                     SwitchRow(stringResource(R.string.settings_fallback), s.allowCloudFallback) { v ->
                         update { it.copy(allowCloudFallback = v) }
@@ -257,12 +249,12 @@ private fun ProfileEditor(profile: ServerProfile, active: Boolean) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Text(profile.resolvedDisplayName(), style = Type.TitleM)
-                Spacer(Modifier.width(16.dp))
-                StatusPill(stringResource(Labels.profile(profile.kind)), Palette.Brand400)
-                Spacer(Modifier.width(12.dp))
-                if (active) StatusPill(stringResource(R.string.profile_active), Palette.Success)
+            // Active: one kind label + status light. Inactive: name only (no duplicate badges).
+            if (active) {
+                StatusPill(profile.resolvedDisplayName(), Palette.Success, Modifier.weight(1f, fill = false))
+                Spacer(Modifier.weight(1f))
+            } else {
+                Text(profile.resolvedDisplayName(), style = Type.TitleM, modifier = Modifier.weight(1f))
             }
             if (!active) SecondaryButton(
                 stringResource(R.string.profile_use),
@@ -280,21 +272,7 @@ private fun ProfileEditor(profile: ServerProfile, active: Boolean) {
         ConfigField(stringResource(R.string.profile_display_name), profile.displayName, stringResource(Labels.profile(profile.kind))) { v ->
             save { it.copy(displayName = v.trim()) }
         }
-        Labeled(stringResource(R.string.profile_provider)) {
-            // Test default first: 公有云→腾讯 (xCloud optional); 私有云→SCH-900S1 lab.
-            val options = if (profile.isPublicCloud) {
-                listOf(ModelProvider.TENCENT, ModelProvider.XCLOUD, ModelProvider.ALIBABA)
-            } else {
-                listOf(ModelProvider.SCH900S1, ModelProvider.SCH900S2)
-            }
-            options.forEach { prov ->
-                Chip(
-                    stringResource(Labels.provider(prov)),
-                    profile.resolvedProvider() == prov,
-                    { save { it.copy(provider = prov) } },
-                )
-            }
-        }
+        // Provider / SKU stays internal on ServerProfile; Settings shows 公有云 / 私有云 only.
         if (profile.isPublicCloud) {
             if (profile.resolvedProvider() == ModelProvider.TENCENT) {
                 ConfigField(stringResource(R.string.field_app_id), profile.appId, "1250000000") { v -> save { it.copy(appId = v.trim()) } }
