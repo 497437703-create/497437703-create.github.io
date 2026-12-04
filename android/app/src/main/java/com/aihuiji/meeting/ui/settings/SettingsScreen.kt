@@ -55,7 +55,7 @@ import com.aihuiji.meeting.update.UpdateCheckResult
 import com.aihuiji.meeting.core.model.Lang
 import com.aihuiji.meeting.core.model.BarBounds
 import com.aihuiji.meeting.core.model.IconPos
-import com.aihuiji.meeting.core.model.ModelProvider
+import com.aihuiji.meeting.core.model.ProfileKind
 import com.aihuiji.meeting.core.model.ScreenSizeClass
 import com.aihuiji.meeting.core.model.HunyuanDefaults
 import com.aihuiji.meeting.core.model.SecretSlot
@@ -120,7 +120,25 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Section(stringResource(R.string.settings_server)) {
-                    s.profiles.sortedBy { it.kind }.forEach { p -> key(p.id) { ProfileEditor(p, active = p.id == s.activeProfileId) } }
+                    // Tab first: 公有云 | 私有云 — switching also selects that Server Profile.
+                    var tab by remember(s.activeProfileId) {
+                        mutableStateOf(s.activeProfile.kind)
+                    }
+                    CloudKindTabs(tab) { kind ->
+                        tab = kind
+                        val target = s.profiles.firstOrNull { it.kind == kind } ?: return@CloudKindTabs
+                        update { cur ->
+                            cur.copy(
+                                activeProfileId = target.id,
+                                profiles = cur.profiles.map { it.copy(isDefault = it.id == target.id) },
+                            )
+                        }
+                    }
+                    val profile = s.profiles.firstOrNull { it.kind == tab } ?: s.activeProfile
+                    key(profile.id, tab) {
+                        if (profile.isPublicCloud) PublicCloudSimpleEditor(profile)
+                        else PrivateCloudEditor(profile)
+                    }
                     SwitchRow(stringResource(R.string.settings_fallback), s.allowCloudFallback) { v ->
                         update { it.copy(allowCloudFallback = v) }
                     }
@@ -231,7 +249,37 @@ private fun vcName(pkg: String) = when (pkg) {
 }
 
 @Composable
-private fun ProfileEditor(profile: ServerProfile, active: Boolean) {
+private fun CloudKindTabs(selected: ProfileKind, onSelect: (ProfileKind) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Palette.Bg1)
+            .border(1.dp, Palette.Stroke, RoundedCornerShape(20.dp))
+            .padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        listOf(ProfileKind.PUBLIC_CLOUD, ProfileKind.PRIVATE_CLOUD).forEach { kind ->
+            val on = selected == kind
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(64.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (on) Palette.Brand700.copy(alpha = 0.45f) else Palette.Bg1)
+                    .then(if (on) Modifier.border(1.dp, Palette.Brand500, RoundedCornerShape(16.dp)) else Modifier)
+                    .pressable(onClick = { onSelect(kind) }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(stringResource(Labels.profile(kind)), style = Type.Label, color = if (on) Palette.Text1 else Palette.Text2)
+            }
+        }
+    }
+}
+
+/** 公有云 tab: minimal — status + 密钥 placeholder (no URL/path walls). */
+@Composable
+private fun PublicCloudSimpleEditor(profile: ServerProfile) {
     val ctx = LocalContext.current
     val container = ctx.container
     val scope = rememberCoroutineScope()
@@ -244,71 +292,84 @@ private fun ProfileEditor(profile: ServerProfile, active: Boolean) {
     }
 
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (active) Palette.Brand700.copy(alpha = 0.18f) else Palette.Bg1)
-            .border(1.dp, if (active) Palette.Brand500 else Palette.Stroke, RoundedCornerShape(24.dp)).padding(24.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Palette.Brand700.copy(alpha = 0.18f))
+            .border(1.dp, Palette.Brand500, RoundedCornerShape(24.dp))
+            .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        StatusPill(stringResource(R.string.profile_public_cloud), Palette.Success)
+        SecretField(stringResource(R.string.field_cloud_secret), profile.id, SecretSlot.API_KEY)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // Active: one kind label + status light. Inactive: name only (no duplicate badges).
-            if (active) {
-                StatusPill(profile.resolvedDisplayName(), Palette.Success, Modifier.weight(1f, fill = false))
-                Spacer(Modifier.weight(1f))
-            } else {
-                Text(profile.resolvedDisplayName(), style = Type.TitleM, modifier = Modifier.weight(1f))
-            }
-            if (!active) SecondaryButton(
-                stringResource(R.string.profile_use),
-                {
-                    container.settings.update { s ->
-                        s.copy(
-                            activeProfileId = profile.id,
-                            profiles = s.profiles.map { it.copy(isDefault = it.id == profile.id) },
-                        )
+            Text(stringResource(R.string.profile_demo), style = Type.Label)
+            Spacer(Modifier.width(16.dp))
+            BigSwitch(profile.demoBackend, { v -> save { it.copy(demoBackend = v) } })
+            Spacer(Modifier.weight(1f))
+            PrimaryButton(stringResource(R.string.profile_test), {
+                if (testing) return@PrimaryButton
+                testing = true
+                result = null
+                scope.launch {
+                    val p = container.settings.value.profiles.first { it.id == profile.id }
+                    result = when (val h = container.providers.open(p).health()) {
+                        is HealthResult.Ok -> "$okText · ${h.latencyMs} ms"
+                        is HealthResult.Unavailable -> "$failText · " + (h.error?.let { ProviderErrorText.describe(ctx, it) } ?: h.reason)
+                        HealthResult.NotConfigured -> failText
                     }
-                },
-                height = 64.dp,
-            )
+                    testing = false
+                }
+            }, height = 64.dp, enabled = !testing)
         }
-        ConfigField(stringResource(R.string.profile_display_name), profile.displayName, stringResource(Labels.profile(profile.kind))) { v ->
+        result?.let { Text(it, style = Type.Caption, color = if (it.startsWith(okText)) Palette.Success else Palette.Warning) }
+    }
+}
+
+/** 私有云 tab: detailed operable fields (name, address, path, token, models, test). */
+@Composable
+private fun PrivateCloudEditor(profile: ServerProfile) {
+    val ctx = LocalContext.current
+    val container = ctx.container
+    val scope = rememberCoroutineScope()
+    var result by remember { mutableStateOf<String?>(null) }
+    var testing by remember { mutableStateOf(false) }
+    val okText = stringResource(R.string.test_ok)
+    val failText = stringResource(R.string.test_failed)
+    fun save(edit: (ServerProfile) -> ServerProfile) = container.settings.update { s ->
+        s.copy(profiles = s.profiles.map { if (it.id == profile.id) edit(it) else it })
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Palette.Brand700.copy(alpha = 0.18f))
+            .border(1.dp, Palette.Brand500, RoundedCornerShape(24.dp))
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        StatusPill(stringResource(R.string.profile_private_cloud), Palette.Success)
+        ConfigField(stringResource(R.string.profile_display_name), profile.displayName, stringResource(R.string.profile_private_cloud)) { v ->
             save { it.copy(displayName = v.trim()) }
         }
-        // Provider / SKU stays internal on ServerProfile; Settings shows 公有云 / 私有云 only.
-        if (profile.isPublicCloud) {
-            if (profile.resolvedProvider() == ModelProvider.TENCENT) {
-                ConfigField(stringResource(R.string.field_app_id), profile.appId, "1250000000") { v -> save { it.copy(appId = v.trim()) } }
-                SecretField(stringResource(R.string.field_secret_id), profile.id, SecretSlot.SECRET_ID)
-                SecretField(stringResource(R.string.field_secret_key), profile.id, SecretSlot.SECRET_KEY)
-            }
-            SecretField(stringResource(R.string.field_api_key), profile.id, SecretSlot.API_KEY)
-            if (profile.resolvedProvider() != ModelProvider.TENCENT) {
-                SecretField(stringResource(R.string.field_token), profile.id, SecretSlot.TOKEN)
-            }
-            ConfigField(stringResource(R.string.field_llm_url_cloud), profile.llmBaseUrl, stringResource(R.string.default_hint, HunyuanDefaults.CLOUD_LLM_BASE)) { v -> save { it.copy(llmBaseUrl = v.trim()) } }
-            if (profile.resolvedProvider() == ModelProvider.TENCENT) {
-                ConfigField(stringResource(R.string.field_asr_engine), profile.asrEngine, stringResource(R.string.default_hint, HunyuanDefaults.CLOUD_ASR_ENGINE_ZH)) { v -> save { it.copy(asrEngine = v.trim()) } }
-            }
-        } else {
-            ConfigField(stringResource(R.string.field_onprem_url), profile.baseUrl, stringResource(R.string.field_onprem_url_hint)) { v -> save { it.copy(baseUrl = v.trim()) } }
-            ConfigField(stringResource(R.string.field_asr_path), profile.asrPath, stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_ASR_PATH)) { v -> save { it.copy(asrPath = v.trim()) } }
-            ConfigField(stringResource(R.string.field_llm_url_onprem), profile.llmBaseUrl, stringResource(R.string.field_llm_url_onprem_hint)) { v -> save { it.copy(llmBaseUrl = v.trim()) } }
-            SecretField(stringResource(R.string.field_token), profile.id, SecretSlot.TOKEN)
-        }
+        ConfigField(stringResource(R.string.field_onprem_url), profile.baseUrl, stringResource(R.string.field_onprem_url_hint)) { v -> save { it.copy(baseUrl = v.trim()) } }
+        ConfigField(stringResource(R.string.field_asr_path), profile.asrPath, stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_ASR_PATH)) { v -> save { it.copy(asrPath = v.trim()) } }
+        ConfigField(stringResource(R.string.field_llm_url_onprem), profile.llmBaseUrl, stringResource(R.string.field_llm_url_onprem_hint)) { v -> save { it.copy(llmBaseUrl = v.trim()) } }
+        SecretField(stringResource(R.string.field_token), profile.id, SecretSlot.TOKEN)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             ConfigField(
                 stringResource(R.string.field_translation_model),
                 profile.translationModel,
-                stringResource(R.string.default_hint, if (profile.isPublicCloud) HunyuanDefaults.CLOUD_TRANSLATION_MODEL else HunyuanDefaults.ONPREM_TRANSLATION_MODEL),
+                stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_TRANSLATION_MODEL),
                 Modifier.weight(1f),
             ) { v -> save { it.copy(translationModel = v.trim()) } }
             ConfigField(
                 stringResource(R.string.field_summary_model),
                 profile.summaryModel,
-                stringResource(R.string.default_hint, if (profile.isPublicCloud) HunyuanDefaults.CLOUD_SUMMARY_MODEL else HunyuanDefaults.ONPREM_SUMMARY_MODEL),
+                stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_SUMMARY_MODEL),
                 Modifier.weight(1f),
             ) { v -> save { it.copy(summaryModel = v.trim()) } }
-        }
-        if (profile.isPublicCloud) {
-            ConfigField(stringResource(R.string.field_share_url), profile.baseUrl, stringResource(R.string.field_onprem_url_hint)) { v -> save { it.copy(baseUrl = v.trim()) } }
         }
         Labeled(stringResource(R.string.field_timeout)) {
             listOf(10, 20, 30, 60).forEach { sec -> Chip(stringResource(R.string.seconds, sec), profile.timeoutSec == sec, { save { it.copy(timeoutSec = sec) } }) }
@@ -333,7 +394,7 @@ private fun ProfileEditor(profile: ServerProfile, active: Boolean) {
                 }
             }, height = 64.dp, enabled = !testing)
         }
-        val url = if (profile.isPublicCloud) profile.baseUrl else profile.baseUrl.ifBlank { profile.llmBaseUrl }
+        val url = profile.baseUrl.ifBlank { profile.llmBaseUrl }
         if (url.startsWith("http://") || profile.llmBaseUrl.startsWith("http://")) {
             Text(stringResource(R.string.profile_cleartext), style = Type.Caption, color = Palette.Warning)
         }

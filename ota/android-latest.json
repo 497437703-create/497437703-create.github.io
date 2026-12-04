@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261204.001",
-  "versionCode": 61204001,
-  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-submenu.apk",
-  "sha256": "d82372e05d9988f3c8d0a80cfdc9f1c810ac90a1042d50d2d09ec9ad2cab3101",
-  "notes": "AI 会记：底栏语言/字号子菜单向上展开，避免裁切；v20261204.001。",
+  "versionName": "v20261204.002",
+  "versionCode": 61204002,
+  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-cloud-tabs.apk",
+  "sha256": "4d0d559bc30b48e771ca979c6c8d7ba99a21bcef1234700f61e3c2a1b84cedfa",
+  "notes": "AI 会记：设置 AI 服务公有云/私有云标签页；公有云仅密钥；v20261204.002。",
   "minSdk": 28
 }

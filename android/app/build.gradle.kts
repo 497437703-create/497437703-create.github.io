@@ -19,7 +19,7 @@ android {
         val verYear = 2026
         val verMonth = 12
         val verDay = 4
-        val verSerial = 1
+        val verSerial = 2
         versionCode = (verYear - 2020) * 10_000_000 + verMonth * 100_000 + verDay * 1_000 + verSerial
         versionName = "v%04d%02d%02d.%03d".format(verYear, verMonth, verDay, verSerial)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
