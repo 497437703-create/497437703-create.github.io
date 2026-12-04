@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import com.aihuiji.meeting.ui.components.pressable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +57,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -91,15 +94,29 @@ class IdleActions(
 /**
  * The floating window before a meeting runs: the same bar chrome as the live captions, with the single
  * start control, the language / font menus and a way into the saved meetings.
+ *
+ * @param onMenuSpacePx grow the host overlay upward by this many pixels while a submenu is open
+ *   (bottom-docked bars otherwise clip menus that open downward).
  */
 @Composable
-fun IdleBarContent(actions: IdleActions, chrome: BarChrome, modifier: Modifier = Modifier) {
+fun IdleBarContent(
+    actions: IdleActions,
+    chrome: BarChrome,
+    modifier: Modifier = Modifier,
+    onMenuSpacePx: (Int) -> Unit = {},
+) {
     val container = LocalContext.current.container
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val generation by container.meetingController.generation.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf<BarMenu?>(null) }
     var seenMinutes by remember { mutableStateOf<String?>(null) }
     val update = container.settings::update
+
+    LaunchedEffect(menu) {
+        if (menu == null) onMenuSpacePx(0)
+    }
+    val density = LocalDensity.current
+    val menuPadPx = with(density) { 20.dp.roundToPx() }
 
     val shape = RoundedCornerShape(28.dp)
     Box(modifier.fillMaxSize()) {
@@ -112,31 +129,17 @@ fun IdleBarContent(actions: IdleActions, chrome: BarChrome, modifier: Modifier =
                 .background(Palette.GlassTopHighlight)
                 .border(1.5.dp, Color(0x40FFFFFF), shape),
         ) {
-            IdleToolbar(settings, actions, chrome, menu, onMenu = { menu = if (menu == it) null else it }, update = update)
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Stroke))
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val bodyW = maxWidth
-                val bodyH = maxHeight
-                IdleBody(
-                    settings = settings,
-                    generation = generation?.takeIf { it.meetingId != seenMinutes },
-                    onStart = actions.start,
-                    onMinutes = { id -> seenMinutes = id; actions.openMinutes(id) },
-                    onTakeAway = { id -> seenMinutes = id; actions.takeAway(id) },
-                    onSaveLocal = actions.saveLocal,
-                    onRecords = actions.openRecords,
-                )
-                if (menu != null) {
-                    Box(
-                        Modifier.fillMaxSize().background(Palette.Bg0.copy(alpha = 0.35f)).pointerInput(Unit) { detectTapGestures { menu = null } },
-                    )
+            // Submenus open above the toolbar into free screen space (never below a bottom dock).
+            if (menu != null) {
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val menuShape = RoundedCornerShape(24.dp)
                     Box(
                         Modifier
                             .align(Alignment.TopEnd)
-                            .padding(12.dp)
-                            .widthIn(max = minOf(780.dp, bodyW - 24.dp))
-                            .heightIn(max = bodyH - 24.dp)
+                            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp)
+                            .widthIn(max = minOf(780.dp, maxWidth - 24.dp))
+                            .heightIn(max = 520.dp)
+                            .onSizeChanged { onMenuSpacePx(it.height + menuPadPx) }
                             .clip(menuShape)
                             .background(Palette.Bg2)
                             .border(1.dp, Palette.Stroke, menuShape)
@@ -150,6 +153,28 @@ fun IdleBarContent(actions: IdleActions, chrome: BarChrome, modifier: Modifier =
                             null -> Unit
                         }
                     }
+                }
+            }
+            IdleToolbar(settings, actions, chrome, menu, onMenu = { menu = if (menu == it) null else it }, update = update)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Stroke))
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                IdleBody(
+                    settings = settings,
+                    generation = generation?.takeIf { it.meetingId != seenMinutes },
+                    onStart = actions.start,
+                    onMinutes = { id -> seenMinutes = id; actions.openMinutes(id) },
+                    onTakeAway = { id -> seenMinutes = id; actions.takeAway(id) },
+                    onSaveLocal = actions.saveLocal,
+                    onRecords = actions.openRecords,
+                )
+                if (menu != null) {
+                    // Tap body / dimmer to dismiss after setting.
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(Palette.Bg0.copy(alpha = 0.35f))
+                            .pointerInput(Unit) { detectTapGestures { menu = null } },
+                    )
                 }
             }
         }

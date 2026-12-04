@@ -328,6 +328,8 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         private var fitW = 0
         private var fitH = 0
         private var fitTop = 0
+        /** Extra height grown above [barRect] while the start-bar language/font submenu is open. */
+        private var menuExtraTop = 0
         private var iconPlaced = false
         private var isMini = false
         private var gestureStart = Rect()
@@ -408,12 +410,31 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             applyRect(fitRect())
         }
 
+        /**
+         * Start bar: grow the overlay upward so language / font submenus sit in free space above a
+         * bottom dock (never clipped below the screen). Resting [barRect] stays unchanged.
+         */
+        fun expandForMenu(extraTopPx: Int) {
+            if (kind != PanelKind.START) return
+            val next = extraTopPx.coerceAtLeast(0)
+            if (next == menuExtraTop) return
+            menuExtraTop = next
+            if (view == null || isMini) return
+            applyRect(startDisplayRect())
+        }
+
         private fun fitRect(): Rect {
             val c = barRect
             val h = max(fitH, c.height())
             val w = max(fitW, c.width())
             val top = c.top - fitTop
             return Rect(c.right - w, top, c.right, top + h)
+        }
+
+        private fun startDisplayRect(): Rect {
+            if (menuExtraTop <= 0) return Rect(barRect)
+            val top = (barRect.top - menuExtraTop).coerceAtLeast(0)
+            return Rect(barRect.left, top, barRect.right, barRect.bottom)
         }
 
         fun setKeyboard(on: Boolean) {
@@ -502,14 +523,17 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
                 applyRect(fitRect())
                 return
             }
+            val hadMenuExpand = kind == PanelKind.START && menuExtraTop > 0
+            if (kind == PanelKind.START) menuExtraTop = 0
             val from = currentRect()
             if (target) {
-                barRect.set(from)
+                // Do not persist the temporary upward expansion used for submenus.
+                if (!hadMenuExpand) barRect.set(from)
                 if (!iconPlaced) {
                     val size = iconRect.width()
                     val pad = (BAR_RING_DP * layoutDensity).toInt()
-                    val x = (from.right - size - pad).coerceIn(0, max(0, screenW - size))
-                    val y = (from.bottom - size).coerceIn(0, max(0, screenH - size))
+                    val x = (barRect.right - size - pad).coerceIn(0, max(0, screenW - size))
+                    val y = (barRect.bottom - size).coerceIn(0, max(0, screenH - size))
                     iconRect.set(x, y, x + size, y + size)
                 }
             }
@@ -587,6 +611,12 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
                 iconRect.set(rect)
                 iconPlaced = true
                 saveIcon(IconPos(rect.left, rect.top))
+            } else if (kind == PanelKind.START && menuExtraTop > 0) {
+                // Keep submenu expansion out of persisted startDock; re-apply display frame.
+                val resting = Rect(rect.left, rect.top + menuExtraTop, rect.right, rect.bottom)
+                barRect.set(resting)
+                saveBounds(BarBounds(resting.left, resting.top, resting.width(), resting.height()))
+                applyRect(startDisplayRect())
             } else {
                 barRect.set(rect)
                 saveBounds(BarBounds(rect.left, rect.top, rect.width(), rect.height()))
@@ -649,7 +679,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
         val mini by startMinimized.collectAsStateWithLifecycle()
         Crossfade(targetState = mini, animationSpec = tween(220), label = "start") { isMini ->
             if (isMini) MinimizedIcon(null, chrome, onExpand = { startMinimized.value = false })
-            else IdleBarContent(idleActions, chrome)
+            else IdleBarContent(idleActions, chrome, onMenuSpacePx = startPanel::expandForMenu)
         }
     }
 
