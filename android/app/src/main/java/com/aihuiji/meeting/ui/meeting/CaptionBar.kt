@@ -165,7 +165,7 @@ internal fun BarPill(
         }
         if (text != null) {
             Spacer(Modifier.width(8.dp))
-            Text(text, style = Type.Label.copy(fontSize = 24.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+            Text(text, style = Type.Chip, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
         }
         if (chevron) Icon(Icons.Outlined.KeyboardArrowDown, null, tint = Palette.Text2, modifier = Modifier.size(26.dp))
     }

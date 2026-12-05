@@ -53,6 +53,8 @@ object Type {
     val Body = TextStyle(fontSize = 28.sp, lineHeight = 40.sp, fontWeight = FontWeight.Normal, color = Palette.Text1)
     val Caption = TextStyle(fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.Normal, color = Palette.Text2)
     val Label = TextStyle(fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, color = Palette.Text1)
+    /** Segmented / submenu chips — smaller than [Label] so glyphs keep vertical padding inside the pill. */
+    val Chip = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = Palette.Text1)
 }
 
 @Immutable

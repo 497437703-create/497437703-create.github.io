@@ -12,6 +12,10 @@ import java.io.File
 /**
  * Turns the active [ServerProfile] into a [ModelGateway] (and the underlying [ProviderBundle]).
  * UI / meeting code should open a gateway via [open] rather than assembling URLs.
+ *
+ * DemoProviders / DemoScript only when [ServerProfile.demoBackend] is explicitly true
+ * (CI / offline). Defaults and settings migration keep that flag false so live meetings
+ * use mic → Tencent HY ASR + TokenHub translation/minutes.
  */
 class ProviderFactory(
     private val spoolDir: File,
@@ -21,6 +25,7 @@ class ProviderFactory(
     fun open(profile: ServerProfile): ModelGateway = HttpModelGateway(profile, create(profile))
 
     fun create(profile: ServerProfile): ProviderBundle {
+        // Explicit offline demo only — never the default production path.
         if (profile.demoBackend) return DemoBackend.bundle(shareHost = demoShareHost(profile))
         val get = { slot: SecretSlot -> { secret(profile.id, slot) } }
         return when (profile.kind) {

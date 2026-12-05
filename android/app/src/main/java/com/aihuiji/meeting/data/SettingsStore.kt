@@ -76,6 +76,11 @@ class SettingsStore(context: Context) {
                 if (next.kind == ProfileKind.PUBLIC_CLOUD && next.resolvedProvider() == ModelProvider.TENCENT) {
                     next = migratePublicHyModels(next)
                 }
+                // Owner 2026-12-05: kill DemoProviders / DemoScript as the default meeting path.
+                // Existing installs may still have demoBackend=true (esp. 私有云 template).
+                if (next.demoBackend) {
+                    next = next.copy(demoBackend = false)
+                }
                 next
             }
             val defaultId = profiles.firstOrNull { it.isDefault }?.id

@@ -5,6 +5,7 @@ import android.content.Context
 import com.aihuiji.meeting.core.provider.ProviderFactory
 import com.aihuiji.meeting.data.MeetingRepository
 import com.aihuiji.meeting.data.SettingsStore
+import com.aihuiji.meeting.data.TencentHyCredentialSeeder
 import com.aihuiji.meeting.data.TokenVault
 import com.aihuiji.meeting.device.DeviceChecker
 import com.aihuiji.meeting.export.Exporter
@@ -52,6 +53,8 @@ class AiHuijiApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // Optional BuildConfig seed → TokenVault (values never logged).
+        TencentHyCredentialSeeder.apply(container.settings, container.tokens)
         MeetingForegroundService.ensureChannel(this)
         container.appScope.launch {
             container.repository.load()

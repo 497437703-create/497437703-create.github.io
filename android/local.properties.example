@@ -1,0 +1,9 @@
+## Copy to local.properties (gitignored). Do not commit real values.
+sdk.dir=/path/to/Android/Sdk
+
+## Optional: seed 公有云腾讯 HY into TokenVault on first launch (BuildConfig → Keystore).
+## Env fallbacks: TENCENT_HY_APP_ID / TENCENT_HY_SECRET_ID / TENCENT_HY_SECRET_KEY / TENCENT_HY_API_KEY
+# tencent.hy.appId=
+# tencent.hy.secretId=
+# tencent.hy.secretKey=
+# tencent.hy.apiKey=

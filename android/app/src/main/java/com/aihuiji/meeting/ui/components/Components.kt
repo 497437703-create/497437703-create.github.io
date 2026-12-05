@@ -174,16 +174,16 @@ fun ToolAction(
 ) {
     Row(
         modifier = modifier
-            .heightIn(min = 88.dp)
+            .heightIn(min = 72.dp)
             .clip(CircleShape)
-            .then(if (highlighted) Modifier.background(Palette.BrandGradient) else Modifier.glass(radius = 44.dp))
+            .then(if (highlighted) Modifier.background(Palette.BrandGradient) else Modifier.glass(radius = 36.dp))
             .pressable(onClick = onClick)
-            .padding(horizontal = 28.dp),
+            .padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(34.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(label, style = Type.Label, color = tint, maxLines = 1)
+        Icon(icon, null, tint = tint, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(label, style = Type.Chip, color = tint, maxLines = 1)
     }
 }
 
@@ -319,14 +319,20 @@ fun Chip(
                 },
             )
             .pressable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 26.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = Palette.Text1, modifier = Modifier.size(26.dp))
-            Spacer(Modifier.width(8.dp))
+            Icon(icon, null, tint = Palette.Text1, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
         }
-        Text(text, style = Type.Label, color = if (enabled) Palette.Text1 else Palette.Text2.copy(alpha = 0.5f), maxLines = 1)
+        Text(
+            text,
+            style = Type.Chip,
+            color = if (enabled) Palette.Text1 else Palette.Text2.copy(alpha = 0.5f),
+            maxLines = 1,
+        )
     }
 }
 

@@ -118,8 +118,9 @@ minutes, takeaway/QR and saving only talk to those interfaces.
 - `remote/RemoteProviders.kt`: the SCH-900S gateway (health, ASR WebSocket, speakers, share).
   This contract (`RemoteContract.kt`) is still **provisional** until the appliance API is
   published.
-- `demo/`: scripted backend. It is used whenever a profile's 演示服务 switch is on (the default),
-  so walkthroughs, CI and unit tests need no server or keys.
+- `demo/`: scripted backend for CI / explicit offline demos only (`ServerProfile.demoBackend=true`).
+  Production defaults and migrations keep `demoBackend=false` so meetings use live mic → real
+  Tencent HY ASR / translation / minutes (credentials in TokenVault, never in settings JSON).
 
 ### Configure on-prem SCH-900S
 
@@ -145,6 +146,19 @@ Then switch 演示服务 off and tap 测试连接: it checks gateway health and 
 | ASR 引擎 | `Hy-ASR-3.0-preview`, `16k_zh`, … (other languages use `16k_<lang>`) | `Hy-ASR-3.0-preview` |
 | 翻译模型 / 纪要模型 | — | `hy-mt3-pro` / `hy3-preview` |
 | 分享服务地址（可选） | an AI 会记 share service for short links | empty: the QR carries the on-device link |
+
+### Local seed for 公有云腾讯 HY (optional)
+
+Copy `local.properties.example` → `local.properties` and set (never commit values):
+
+| Property | TokenVault / profile |
+|----------|----------------------|
+| `tencent.hy.appId` | `ServerProfile.appId` (not a secret) |
+| `tencent.hy.secretId` | `SecretSlot.SECRET_ID` |
+| `tencent.hy.secretKey` | `SecretSlot.SECRET_KEY` |
+| `tencent.hy.apiKey` | `SecretSlot.API_KEY` (TokenHub chat) |
+
+Empty properties leave BuildConfig blank; CI/Release APKs ship without credentials. Device Settings › 公有云 can paste the same slots into Keystore.
 
 Secrets are typed into password fields, written to `TokenVault` (AES-GCM key in Android
 Keystore) on Done, and never shown again or stored in settings. No key ships in the APK.

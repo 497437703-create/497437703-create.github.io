@@ -147,7 +147,7 @@ fun SummaryScreen(meetingId: String, onBack: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SummaryTab.entries.forEach { t ->
-                    Chip(stringResource(tabLabel(t)), tab == t, { tab = t }, height = 56.dp)
+                    Chip(stringResource(tabLabel(t)), tab == t, { tab = t })
                 }
                 Spacer(Modifier.weight(1f))
                 if (regenerating != null) {

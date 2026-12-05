@@ -1,9 +1,25 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+/** Dev-only Tencent HY credentials from gitignored local.properties or env — never commit values. */
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun hyProp(key: String): String {
+    val fromFile = localProps.getProperty(key)?.trim().orEmpty()
+    if (fromFile.isNotEmpty()) return fromFile
+    val envKey = key.uppercase().replace('.', '_')
+    return System.getenv(envKey)?.trim().orEmpty()
+}
+fun escapeBuildConfig(value: String): String =
+    value.replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     namespace = "com.aihuiji.meeting"
@@ -19,7 +35,7 @@ android {
         val verYear = 2026
         val verMonth = 12
         val verDay = 5
-        val verSerial = 4
+        val verSerial = 6
         versionCode = (verYear - 2020) * 10_000_000 + verMonth * 100_000 + verDay * 1_000 + verSerial
         versionName = "v%04d%02d%02d.%03d".format(verYear, verMonth, verDay, verSerial)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -29,6 +45,11 @@ android {
             "UPDATE_MANIFEST_URL",
             "\"https://497437703-create.github.io/ota/android-latest.json\"",
         )
+        // Optional local seed for 公有云腾讯 HY (empty in CI / Release unless local.properties or env set).
+        buildConfigField("String", "TENCENT_HY_APP_ID", "\"${escapeBuildConfig(hyProp("tencent.hy.appId"))}\"")
+        buildConfigField("String", "TENCENT_HY_SECRET_ID", "\"${escapeBuildConfig(hyProp("tencent.hy.secretId"))}\"")
+        buildConfigField("String", "TENCENT_HY_SECRET_KEY", "\"${escapeBuildConfig(hyProp("tencent.hy.secretKey"))}\"")
+        buildConfigField("String", "TENCENT_HY_API_KEY", "\"${escapeBuildConfig(hyProp("tencent.hy.apiKey"))}\"")
     }
 
     buildTypes {

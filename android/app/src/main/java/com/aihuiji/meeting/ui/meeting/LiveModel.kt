@@ -92,6 +92,7 @@ import com.aihuiji.meeting.core.model.MeetingState
 import com.aihuiji.meeting.core.model.Segment
 import com.aihuiji.meeting.core.model.ScreenSizeClass
 import com.aihuiji.meeting.core.model.formatClock
+import com.aihuiji.meeting.core.provider.ProviderLocation
 import com.aihuiji.meeting.meeting.FarStatus
 import com.aihuiji.meeting.meeting.LiveMeeting
 import com.aihuiji.meeting.meeting.MeetingController
@@ -151,8 +152,16 @@ class LiveUiModel(
     fun level(): Float {
         val ch = activeSpeaker?.channel ?: Channel.LOCAL
         val lv = live.levels[ch] ?: 0f
-        // The demo backend produces captions without audio; animate the wave while someone "speaks".
-        return if (lv < 0.05f && live.activeSpeakerId != null) 0.55f else lv
+        // Demo script has no mic levels — fake a wave only on the offline demo path.
+        return if (
+            live.location == ProviderLocation.DEMO &&
+            lv < 0.05f &&
+            live.activeSpeakerId != null
+        ) {
+            0.55f
+        } else {
+            lv
+        }
     }
 }
 
@@ -254,7 +263,7 @@ fun MarkFeedback(mark: Mark, onRetag: (MarkTag) -> Unit, onDismiss: () -> Unit, 
         Text(stringResource(R.string.marked_at, formatClock(mark.atMs)), style = Type.Label)
         Spacer(Modifier.width(24.dp))
         MarkTag.entries.forEach { tag ->
-            Chip(stringResource(Labels.tag(tag)), mark.tag == tag, { onRetag(tag) }, height = 56.dp, icon = Labels.tagIcon(tag), accent = Labels.tagColor(tag))
+            Chip(stringResource(Labels.tag(tag)), mark.tag == tag, { onRetag(tag) }, icon = Labels.tagIcon(tag), accent = Labels.tagColor(tag))
             Spacer(Modifier.width(10.dp))
         }
         IconCircleButton(Icons.Outlined.Close, stringResource(R.string.action_close), onDismiss, size = 64.dp)

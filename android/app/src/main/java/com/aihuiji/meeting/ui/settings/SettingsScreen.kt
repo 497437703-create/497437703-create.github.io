@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aihuiji.meeting.BuildConfig
 import com.aihuiji.meeting.R
@@ -253,31 +254,31 @@ private fun CloudKindTabs(selected: ProfileKind, onSelect: (ProfileKind) -> Unit
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(Palette.Bg1)
-            .border(1.dp, Palette.Stroke, RoundedCornerShape(20.dp))
-            .padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .border(1.dp, Palette.Stroke, RoundedCornerShape(18.dp))
+            .padding(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         listOf(ProfileKind.PUBLIC_CLOUD, ProfileKind.PRIVATE_CLOUD).forEach { kind ->
             val on = selected == kind
             Box(
                 Modifier
                     .weight(1f)
-                    .height(64.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(if (on) Palette.Brand700.copy(alpha = 0.45f) else Palette.Bg1)
-                    .then(if (on) Modifier.border(1.dp, Palette.Brand500, RoundedCornerShape(16.dp)) else Modifier)
+                    .then(if (on) Modifier.border(1.dp, Palette.Brand500, RoundedCornerShape(14.dp)) else Modifier)
                     .pressable(onClick = { onSelect(kind) }),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(Labels.profile(kind)), style = Type.Label, color = if (on) Palette.Text1 else Palette.Text2)
+                Text(stringResource(Labels.profile(kind)), style = Type.Chip, color = if (on) Palette.Text1 else Palette.Text2)
             }
         }
     }
 }
 
-/** 公有云 tab: 密钥 + 测试连接 only (kind already shown by top tabs). */
+/** 公有云 tab: AppId + ASR/LLM credentials + 测试连接 (kind already on top tabs; no SKU labels). */
 @Composable
 private fun PublicCloudSimpleEditor(profile: ServerProfile) {
     val ctx = LocalContext.current
@@ -287,6 +288,9 @@ private fun PublicCloudSimpleEditor(profile: ServerProfile) {
     var testing by remember { mutableStateOf(false) }
     val okText = stringResource(R.string.test_ok)
     val failText = stringResource(R.string.test_failed)
+    fun save(edit: (ServerProfile) -> ServerProfile) = container.settings.update { s ->
+        s.copy(profiles = s.profiles.map { if (it.id == profile.id) edit(it).copy(demoBackend = false) else it })
+    }
 
     Column(
         Modifier
@@ -297,6 +301,11 @@ private fun PublicCloudSimpleEditor(profile: ServerProfile) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        ConfigField(stringResource(R.string.field_app_id), profile.appId, stringResource(R.string.field_app_id)) { v ->
+            save { it.copy(appId = v.trim()) }
+        }
+        SecretField(stringResource(R.string.field_secret_id), profile.id, SecretSlot.SECRET_ID)
+        SecretField(stringResource(R.string.field_secret_key), profile.id, SecretSlot.SECRET_KEY)
         SecretField(stringResource(R.string.field_cloud_secret), profile.id, SecretSlot.API_KEY)
         PrimaryButton(stringResource(R.string.profile_test), {
             if (testing) return@PrimaryButton
@@ -520,8 +529,8 @@ private fun PinGate(creating: Boolean, onSubmit: (String) -> Boolean, onBack: ()
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (k == "←") Icon(Icons.AutoMirrored.Outlined.Backspace, null, tint = Palette.Text1, modifier = Modifier.size(32.dp))
-                            else Text(k, style = Type.TitleM)
+                            if (k == "←") Icon(Icons.AutoMirrored.Outlined.Backspace, null, tint = Palette.Text1, modifier = Modifier.size(28.dp))
+                            else Text(k, style = Type.Chip.copy(fontSize = 24.sp))
                         }
                     }
                 }

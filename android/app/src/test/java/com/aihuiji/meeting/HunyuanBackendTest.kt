@@ -24,7 +24,9 @@ import com.aihuiji.meeting.core.provider.MinutesRequest
 import com.aihuiji.meeting.core.provider.ProviderErrorKind
 import com.aihuiji.meeting.core.provider.ProviderException
 import com.aihuiji.meeting.core.provider.ProviderFactory
+import com.aihuiji.meeting.core.provider.ProviderLocation
 import com.aihuiji.meeting.core.provider.ServiceKind
+import com.aihuiji.meeting.core.provider.demo.DemoAsrProvider
 import com.aihuiji.meeting.core.provider.hunyuan.HunyuanChatClient
 import com.aihuiji.meeting.core.provider.hunyuan.HunyuanMinutesProvider
 import com.aihuiji.meeting.core.provider.hunyuan.HunyuanPrompts
@@ -35,6 +37,7 @@ import com.aihuiji.meeting.core.provider.hunyuan.TencentAsrSigner
 import com.aihuiji.meeting.core.provider.remote.FrameSpool
 import com.aihuiji.meeting.core.provider.remote.RemoteAsrSession
 import com.aihuiji.meeting.core.provider.remote.RemoteClient
+import com.aihuiji.meeting.data.SettingsStore
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -339,12 +342,13 @@ class HunyuanBackendTest {
     @Test
     fun factoryHonoursTheUsersChoice() = runBlocking {
         val factory = ProviderFactory(spoolDir) { _, _ -> null }
-        assertEquals(BackendKind.DEMO, factory.create(ServerProfile("enterprise", ProfileKind.PRIVATE_CLOUD)).backend)
-        val onPrem = factory.create(ServerProfile("enterprise", ProfileKind.PRIVATE_CLOUD, demoBackend = false))
+        // Default profiles are live (not DemoScript); explicit demoBackend still selects DEMO.
+        assertEquals(BackendKind.DEMO, factory.create(ServerProfile("enterprise", ProfileKind.PRIVATE_CLOUD, demoBackend = true)).backend)
+        val onPrem = factory.create(ServerProfile("enterprise", ProfileKind.PRIVATE_CLOUD))
         assertEquals(BackendKind.SCH900S_ON_PREM, onPrem.backend)
         val h1 = onPrem.gateway.health() as HealthResult.Unavailable
         assertEquals(ProviderErrorKind.NOT_CONFIGURED, h1.error?.kind)
-        val cloud = factory.create(ServerProfile("hunyuan-cloud", ProfileKind.PUBLIC_CLOUD, demoBackend = false))
+        val cloud = factory.create(ServerProfile("hunyuan-cloud", ProfileKind.PUBLIC_CLOUD))
         assertEquals(BackendKind.HUNYUAN_CLOUD, cloud.backend)
         val h2 = cloud.gateway.health() as HealthResult.Unavailable
         assertEquals(ProviderErrorKind.NOT_CONFIGURED, h2.error?.kind)
@@ -441,6 +445,33 @@ class HunyuanBackendTest {
         assertEquals("公有云", c.resolvedDisplayName())
         assertEquals(ProfileTemplates.PUBLIC.id, AppSettings().activeProfileId)
         assertTrue(ProfileTemplates.PUBLIC.isDefault)
+        assertTrue(!ProfileTemplates.PUBLIC.demoBackend)
+        assertTrue(!ProfileTemplates.PRIVATE.demoBackend)
+        assertTrue(!ServerProfile("x", ProfileKind.PUBLIC_CLOUD).demoBackend)
+    }
+
+    @Test
+    fun migrateProfilesClearsLegacyDemoBackendFlags() {
+        val stale = AppSettings(
+            profiles = listOf(
+                ProfileTemplates.PRIVATE.copy(demoBackend = true),
+                ProfileTemplates.PUBLIC.copy(demoBackend = true),
+            ),
+            activeProfileId = ProfileTemplates.PRIVATE.id,
+        )
+        val migrated = SettingsStore.migrateProfiles(stale)
+        assertTrue(migrated.profiles.none { it.demoBackend })
+        assertEquals("Hy-ASR-3.0-preview", migrated.profiles.first { it.id == ProfileTemplates.PUBLIC.id }.effectiveAsrEngine)
+        assertEquals("hy-mt3-pro", migrated.profiles.first { it.id == ProfileTemplates.PUBLIC.id }.effectiveTranslationModel)
+        assertEquals("hy3-preview", migrated.profiles.first { it.id == ProfileTemplates.PUBLIC.id }.effectiveSummaryModel)
+    }
+
+    @Test
+    fun publicCloudFactoryUsesLiveHyNotDemo() {
+        val factory = ProviderFactory(spoolDir) { _, _ -> null }
+        val bundle = factory.create(ProfileTemplates.PUBLIC)
+        assertEquals(ProviderLocation.REMOTE, bundle.location)
+        assertTrue(bundle.asr !is DemoAsrProvider)
     }
 
     @Test

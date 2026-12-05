@@ -66,8 +66,12 @@ data class ServerProfile(
     val provider: ModelProvider? = null,
     /** On-prem: SCH gateway base URL. Public: optional share-link / entry override. */
     val baseUrl: String = "",
-    /** Run the built-in offline demo backend instead (CI, demos, no keys). */
-    val demoBackend: Boolean = true,
+    /**
+     * Offline [com.aihuiji.meeting.core.provider.demo.DemoBackend] + scripted captions.
+     * Default **false** (Owner 2026-12-05): live mic → real ASR/翻译/纪要.
+     * Set true only for CI / explicit offline demos.
+     */
+    val demoBackend: Boolean = false,
     /** On-prem: streaming ASR WebSocket path on [baseUrl]. */
     val asrPath: String = "",
     /** On-prem: ASR model id sent on the stream (optional query `model=`). */
@@ -176,7 +180,8 @@ object ProfileTemplates {
         provider = ModelProvider.SCH900S1,
         // Lab host unknown until Owner pastes — leave blank; Settings hint explains.
         baseUrl = "",
-        demoBackend = true,
+        // No DemoScript fallback — empty lab URL stays "not ready" until configured.
+        demoBackend = false,
         isDefault = false,
     )
     val PUBLIC = ServerProfile(
@@ -188,7 +193,8 @@ object ProfileTemplates {
         asrEngine = HunyuanDefaults.CLOUD_ASR_ENGINE_ZH,
         translationModel = HunyuanDefaults.CLOUD_TRANSLATION_MODEL,
         summaryModel = HunyuanDefaults.CLOUD_SUMMARY_MODEL,
-        demoBackend = true,
+        // Real TokenHub / ASR path (not offline demo). Credentials via TokenVault / local seed.
+        demoBackend = false,
         isDefault = true,
     )
     val defaults: List<ServerProfile> get() = listOf(PRIVATE, PUBLIC)
