@@ -70,6 +70,7 @@ import com.aihuiji.meeting.ui.components.IconCircleButton
 import com.aihuiji.meeting.ui.components.PrimaryButton
 import com.aihuiji.meeting.ui.components.SecondaryButton
 import com.aihuiji.meeting.ui.components.StatusPill
+import com.aihuiji.meeting.ui.components.SubpageHost
 import com.aihuiji.meeting.ui.components.Waveform
 import com.aihuiji.meeting.ui.components.pressable
 import com.aihuiji.meeting.ui.labels.Labels
@@ -123,31 +124,31 @@ fun SelfCheckOverlay(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Palette.Bg0.copy(alpha = 0.8f)).pressable(onClick = {}), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.width(980.dp).clip(RoundedCornerShape(40.dp)).background(Palette.Bg2).border(1.dp, Palette.Stroke, RoundedCornerShape(40.dp)).padding(48.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.self_check_title), style = Type.TitleL)
-                Spacer(Modifier.weight(1f))
-                if (!finished) Waveform(level = 0.6f, maxHeight = 48.dp, barWidth = 6.dp, gap = 5.dp)
-            }
-            Spacer(Modifier.height(28.dp))
+    SubpageHost(widthFraction = 0.72f, maxWidth = 900.dp, scrimAlpha = 0.7f, contentPadding = 24.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.self_check_title), style = Type.TitleL)
+            Spacer(Modifier.weight(1f))
+            if (!finished) Waveform(level = 0.6f, maxHeight = 40.dp, barWidth = 5.dp, gap = 4.dp)
+            Spacer(Modifier.width(12.dp))
+            IconCircleButton(Icons.Outlined.Close, stringResource(R.string.action_close), onCancel, size = 64.dp)
+        }
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
             results.forEach { r ->
                 CheckRow(r)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(10.dp))
             }
             if (finished && !hasError && !standalone) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 StatusPill(stringResource(R.string.ai_started), Palette.Brand400, icon = Icons.Outlined.CheckCircle)
             }
-            Spacer(Modifier.height(28.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                SecondaryButton(stringResource(if (standalone) R.string.action_close else R.string.action_back), onCancel)
-                if (finished) SecondaryButton(stringResource(R.string.action_recheck), { run++ })
-                if (finished && hasError && !standalone) {
-                    PrimaryButton(stringResource(R.string.action_start_anyway), onProceed)
-                }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            SecondaryButton(stringResource(if (standalone) R.string.action_close else R.string.action_back), onCancel)
+            if (finished) SecondaryButton(stringResource(R.string.action_recheck), { run++ })
+            if (finished && hasError && !standalone) {
+                PrimaryButton(stringResource(R.string.action_start_anyway), onProceed)
             }
         }
     }
@@ -179,12 +180,12 @@ private fun CheckRow(r: CheckResult) {
         )
     }
     Row(
-        Modifier.fillMaxWidth().height(64.dp).clip(CircleShape).background(color.copy(alpha = 0.12f)).padding(horizontal = 24.dp),
+        Modifier.fillMaxWidth().height(52.dp).clip(CircleShape).background(color.copy(alpha = 0.12f)).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(36.dp))
-        Spacer(Modifier.width(16.dp))
-        Text(title, style = Type.Label)
+        Icon(icon, null, tint = color, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(title, style = Type.Label, maxLines = 1)
     }
 }
 

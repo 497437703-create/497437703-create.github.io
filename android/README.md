@@ -101,7 +101,7 @@ checked or blocked at launch.
 | Profile | ASR | Translation | Minutes |
 |---|---|---|---|
 | 企业私有化 · SCH-900S (Lenovo SCH-900S + Intel Arc B70) | AI 会记 gateway WebSocket on the appliance (`/v1/asr/stream`), speaker resolve, share links | Hunyuan-MT via the appliance's OpenAI-compatible endpoint | Hunyuan-A13B-Instruct via the same endpoint |
-| 腾讯混元云 | Tencent Cloud real-time ASR (`wss://asr.cloud.tencent.com/asr/v2/<AppId>`, HMAC-SHA1 signed) | `hunyuan-translation` on `api.hunyuan.cloud.tencent.com/v1` | `hunyuan-turbos-latest` on the same API |
+| 腾讯混元云 | Tencent Cloud real-time ASR (`wss://asr.cloud.tencent.com/asr/v2/<AppId>`, HMAC-SHA1 signed; default engine `Hy-ASR-3.0-preview`) | `hy-mt3-pro` on TokenHub `tokenhub.tencentmaas.com/v1` | `hy3-preview` on the same API |
 
 The meeting flow does not know which one is used. `ProviderFactory` turns the active
 `ServerProfile` into a `ProviderBundle` (`AsrProvider`, `TranslationProvider`, `SpeakerProvider`,
@@ -141,9 +141,9 @@ Then switch 演示服务 off and tap 测试连接: it checks gateway health and 
 | AppId | Tencent Cloud console › 账号信息 | settings |
 | SecretId / SecretKey | 访问管理 › API 密钥 (needs ASR permission) | Android Keystore vault |
 | 混元 API Key | 混元大模型 › API Key 管理 (OpenAI-compatible endpoint) | Android Keystore vault |
-| API 地址 | — | `https://api.hunyuan.cloud.tencent.com/v1` |
-| ASR 引擎 | `16k_zh_large`, `16k_zh`, … (other languages use `16k_<lang>`, auto-detect uses `16k_zh_en`) | `16k_zh_large` |
-| 翻译模型 / 纪要模型 | — | `hunyuan-translation` / `hunyuan-turbos-latest` |
+| API 地址 | — | `https://tokenhub.tencentmaas.com/v1` |
+| ASR 引擎 | `Hy-ASR-3.0-preview`, `16k_zh`, … (other languages use `16k_<lang>`) | `Hy-ASR-3.0-preview` |
+| 翻译模型 / 纪要模型 | — | `hy-mt3-pro` / `hy3-preview` |
 | 分享服务地址（可选） | an AI 会记 share service for short links | empty: the QR carries the on-device link |
 
 Secrets are typed into password fields, written to `TokenVault` (AES-GCM key in Android

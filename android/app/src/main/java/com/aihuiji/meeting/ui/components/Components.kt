@@ -16,6 +16,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -406,3 +409,48 @@ fun Card(modifier: Modifier = Modifier, radius: Dp = 24.dp, content: @Composable
 fun Modifier.maxWidthPanel(): Modifier = this.widthIn(max = 1200.dp)
 
 val PillShape: Shape = CircleShape
+
+/**
+ * Bottom clearance so MainActivity subpages sit above the TYPE_APPLICATION_OVERLAY
+ * start dock (default ~320dp tall). Keeps OK / 返回 / 测试连接 tappable.
+ */
+val SubpageDockSafeBottomMin: Dp = 200.dp
+
+/**
+ * Centered card host for Settings / PIN / History / Self-check / Permissions / Summary.
+ * Scrim + constrained height leave the floating start dock visible and unblocked.
+ */
+@Composable
+fun SubpageHost(
+    modifier: Modifier = Modifier,
+    widthFraction: Float = 0.88f,
+    maxWidth: Dp = 1280.dp,
+    cardRadius: Dp = 32.dp,
+    scrimAlpha: Float = 0.55f,
+    contentPadding: Dp = 28.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .background(Palette.Bg0.copy(alpha = scrimAlpha)),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val bottomClear = maxOf(SubpageDockSafeBottomMin, maxHeight * 0.22f)
+        val topPad = 16.dp
+        val cardMaxH = (maxHeight - bottomClear - topPad).coerceAtLeast(260.dp)
+        val shape = RoundedCornerShape(cardRadius)
+        Column(
+            Modifier
+                .padding(start = 24.dp, end = 24.dp, top = topPad, bottom = bottomClear)
+                .widthIn(max = maxWidth)
+                .fillMaxWidth(widthFraction)
+                .heightIn(max = cardMaxH)
+                .clip(shape)
+                .background(Palette.Bg2)
+                .border(1.dp, Palette.Stroke, shape)
+                .padding(contentPadding),
+            content = content,
+        )
+    }
+}

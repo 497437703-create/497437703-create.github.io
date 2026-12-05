@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,6 +71,7 @@ import com.aihuiji.meeting.ui.components.Chip
 import com.aihuiji.meeting.ui.components.IconCircleButton
 import com.aihuiji.meeting.ui.components.PrimaryButton
 import com.aihuiji.meeting.ui.components.SecondaryButton
+import com.aihuiji.meeting.ui.components.SubpageHost
 import com.aihuiji.meeting.ui.components.glass
 import com.aihuiji.meeting.ui.components.pressable
 import com.aihuiji.meeting.ui.labels.Labels
@@ -109,15 +112,15 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit) {
     val update = container.settings::update
     var changingPin by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().background(Palette.Bg0).padding(48.dp)) {
+    SubpageHost(contentPadding = 24.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconCircleButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack, size = 80.dp)
-            Spacer(Modifier.width(24.dp))
+            IconCircleButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack, size = 72.dp)
+            Spacer(Modifier.width(20.dp))
             Text(stringResource(R.string.settings_title), style = Type.TitleL)
         }
-        Spacer(Modifier.height(24.dp))
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Section(stringResource(R.string.settings_server)) {
                     // Tab first: 公有云 | 私有云 — switching also selects that Server Profile.
                     var tab by remember(s.activeProfileId) {
@@ -469,38 +472,41 @@ private fun SwitchRow(label: String, value: Boolean, onChange: (Boolean) -> Unit
     }
 }
 
-/** Large on-screen keypad (no physical keyboard on the board). */
+/** Large on-screen keypad (no physical keyboard on the board). Card sits above the start dock. */
 @Composable
 private fun PinGate(creating: Boolean, onSubmit: (String) -> Boolean, onBack: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(Palette.Bg0), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Outlined.Lock, null, tint = Palette.Brand400, modifier = Modifier.size(72.dp))
-            Spacer(Modifier.height(16.dp))
+    SubpageHost(widthFraction = 0.55f, maxWidth = 720.dp, contentPadding = 24.dp) {
+        Column(
+            Modifier.fillMaxWidth().wrapContentHeight().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(Icons.Outlined.Lock, null, tint = Palette.Brand400, modifier = Modifier.size(56.dp))
+            Spacer(Modifier.height(10.dp))
             Text(stringResource(if (creating) R.string.pin_create else R.string.pin_enter), style = Type.TitleL)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 stringResource(if (error) R.string.pin_wrong else R.string.pin_hint),
                 style = Type.Caption,
                 color = if (error) Palette.Danger else Palette.Text2,
             )
-            Spacer(Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 repeat(6) { i ->
-                    Box(Modifier.size(28.dp).clip(CircleShape).background(if (i < pin.length) Palette.Brand400 else Palette.Bg2))
+                    Box(Modifier.size(22.dp).clip(CircleShape).background(if (i < pin.length) Palette.Brand400 else Palette.Bg1))
                 }
             }
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(20.dp))
             val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "←", "0", "OK")
             keys.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     row.forEach { k ->
                         Box(
-                            Modifier.size(120.dp, 96.dp).clip(RoundedCornerShape(28.dp))
+                            Modifier.size(96.dp, 72.dp).clip(RoundedCornerShape(22.dp))
                                 .then(
                                     if (k == "OK") Modifier.background(Palette.BrandGradient)
-                                    else Modifier.glass(28.dp, alpha = 0.95f, color = Palette.Bg2),
+                                    else Modifier.glass(22.dp, alpha = 0.95f, color = Palette.Bg1),
                                 )
                                 .pressable {
                                     error = false
@@ -514,14 +520,14 @@ private fun PinGate(creating: Boolean, onSubmit: (String) -> Boolean, onBack: ()
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (k == "←") Icon(Icons.AutoMirrored.Outlined.Backspace, null, tint = Palette.Text1, modifier = Modifier.size(40.dp))
-                            else Text(k, style = Type.TitleL)
+                            if (k == "←") Icon(Icons.AutoMirrored.Outlined.Backspace, null, tint = Palette.Text1, modifier = Modifier.size(32.dp))
+                            else Text(k, style = Type.TitleM)
                         }
                     }
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
             SecondaryButton(stringResource(R.string.action_back), onBack)
         }
     }

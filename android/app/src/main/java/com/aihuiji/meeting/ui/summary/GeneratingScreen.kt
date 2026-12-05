@@ -36,6 +36,7 @@ import com.aihuiji.meeting.core.model.MeetingState
 import com.aihuiji.meeting.meeting.MeetingController
 import com.aihuiji.meeting.ui.components.PrimaryButton
 import com.aihuiji.meeting.ui.components.SecondaryButton
+import com.aihuiji.meeting.ui.components.SubpageHost
 import com.aihuiji.meeting.ui.components.Waveform
 import com.aihuiji.meeting.ui.labels.Labels
 import com.aihuiji.meeting.ui.theme.Palette
@@ -54,8 +55,8 @@ fun GeneratingScreen(meetingId: String, onDone: () -> Unit, onHome: () -> Unit) 
         if (record?.state == MeetingState.DONE) onDone()
     }
 
-    Box(Modifier.fillMaxSize().background(Palette.Bg0), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(1100.dp)) {
+    SubpageHost(widthFraction = 0.7f, maxWidth = 960.dp, contentPadding = 32.dp) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             val error = gen?.error ?: record?.failureReason.takeIf { record?.state == MeetingState.FAILED }
             if (error == null) {
                 Waveform(level = 0.9f, maxHeight = 160.dp, barWidth = 24.dp, gap = 18.dp)
@@ -108,7 +109,7 @@ fun GeneratingScreen(meetingId: String, onDone: () -> Unit, onHome: () -> Unit) 
 
 @Composable
 private fun ResetStep(text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 160.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 48.dp)) {
         Icon(Icons.Outlined.CheckCircle, null, tint = Palette.Success, modifier = Modifier.size(36.dp))
         Spacer(Modifier.width(16.dp))
         Text(text, style = Type.Body)

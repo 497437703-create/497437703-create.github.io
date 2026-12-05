@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261205.003",
-  "versionCode": 61205003,
-  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-takeaway-scale.apk",
-  "sha256": "a07b065849be535639e238bb3df1e2ad6a40c8b35eeca72a7b3cf883c38814c4",
-  "notes": "AI 会记：会后扫码带走/保存页整体缩小，大屏完整可见；v20261205.003。",
+  "versionName": "v20261205.004",
+  "versionCode": 61205004,
+  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-overlay-scale.apk",
+  "sha256": "9b2b01b4439e684992e7f3fecedba286dd833db17b8de7b44dbf20ff1d6e2b18",
+  "notes": "AI 会记：子页/浮层缩为居中卡片并留底栏安全区（PIN/设置/自检等）；公有云默认腾讯最新 HY（Hy-ASR-3.0-preview / hy-mt3-pro / hy3-preview）；v20261205.004。",
   "minSdk": 28
 }

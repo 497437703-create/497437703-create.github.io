@@ -21,8 +21,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
@@ -49,6 +51,7 @@ import com.aihuiji.meeting.ui.components.IconCircleButton
 import com.aihuiji.meeting.ui.components.PrimaryButton
 import com.aihuiji.meeting.ui.components.SecondaryButton
 import com.aihuiji.meeting.ui.components.StatusPill
+import com.aihuiji.meeting.ui.components.SubpageHost
 import com.aihuiji.meeting.ui.theme.Palette
 import com.aihuiji.meeting.ui.theme.Type
 
@@ -75,24 +78,24 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: () -> Unit) {
         onDone()
     }
 
-    Box(Modifier.fillMaxSize().background(Palette.Bg0), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(1400.dp)) {
+    SubpageHost(maxWidth = 1200.dp, contentPadding = 24.dp) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconCircleButton(
                     Icons.AutoMirrored.Outlined.ArrowBack,
                     stringResource(R.string.action_back),
                     onBack,
-                    size = 72.dp,
+                    size = 64.dp,
                 )
-                Spacer(Modifier.width(20.dp))
-                BrandWordmark(size = 72.dp)
+                Spacer(Modifier.width(16.dp))
+                BrandWordmark(size = 56.dp)
             }
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.onboarding_title), style = Type.TitleL)
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Text(stringResource(R.string.onboarding_sub), style = Type.Body, color = Palette.Text2)
-            Spacer(Modifier.height(36.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Spacer(Modifier.height(20.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 StepRow(1, stringResource(R.string.perm_mic), stringResource(R.string.perm_mic_why), micGranted) {
                     permLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 }
@@ -106,22 +109,22 @@ fun PermissionsScreen(onDone: () -> Unit, onBack: () -> Unit) {
                     if (Build.VERSION.SDK_INT >= 33) permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
-            Spacer(Modifier.height(36.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                micProbe?.let { StatusPill(it, Palette.Brand400) }
-                Spacer(Modifier.weight(1f))
-                val noMic = stringResource(R.string.probe_no_mic)
-                val aecOn = stringResource(R.string.probe_aec_on)
-                val aecOff = stringResource(R.string.probe_aec_off)
-                SecondaryButton(stringResource(R.string.action_detect_mic), {
-                    val mic = AudioDevices.bestMic(ctx)
-                    micProbe = if (mic == null) noMic else "${mic.name} · ${if (AudioDevices.platformAecAvailable()) aecOn else aecOff}"
-                })
-                Spacer(Modifier.width(24.dp))
-                SecondaryButton(stringResource(R.string.action_later), ::finish)
-                Spacer(Modifier.width(24.dp))
-                PrimaryButton(stringResource(R.string.action_done), ::finish, enabled = micGranted)
-            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            micProbe?.let { StatusPill(it, Palette.Brand400) }
+            Spacer(Modifier.weight(1f))
+            val noMic = stringResource(R.string.probe_no_mic)
+            val aecOn = stringResource(R.string.probe_aec_on)
+            val aecOff = stringResource(R.string.probe_aec_off)
+            SecondaryButton(stringResource(R.string.action_detect_mic), {
+                val mic = AudioDevices.bestMic(ctx)
+                micProbe = if (mic == null) noMic else "${mic.name} · ${if (AudioDevices.platformAecAvailable()) aecOn else aecOff}"
+            })
+            Spacer(Modifier.width(16.dp))
+            SecondaryButton(stringResource(R.string.action_later), ::finish)
+            Spacer(Modifier.width(16.dp))
+            PrimaryButton(stringResource(R.string.action_done), ::finish, enabled = micGranted)
         }
     }
 }
@@ -131,21 +134,21 @@ private fun StepRow(n: Int, title: String, why: String, done: Boolean, actionLab
     Row(
         Modifier
             .fillMaxWidth()
-            .height(128.dp)
-            .clip(RoundedCornerShape(28.dp))
+            .height(96.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(if (done) Palette.Success.copy(alpha = 0.08f) else Palette.Bg1)
-            .border(1.dp, if (done) Palette.Success.copy(alpha = 0.4f) else Palette.Stroke, RoundedCornerShape(28.dp))
-            .padding(horizontal = 32.dp),
+            .border(1.dp, if (done) Palette.Success.copy(alpha = 0.4f) else Palette.Stroke, RoundedCornerShape(24.dp))
+            .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(64.dp).clip(CircleShape).background(if (done) Palette.Success else Palette.Brand500),
+            Modifier.size(52.dp).clip(CircleShape).background(if (done) Palette.Success else Palette.Brand500),
             contentAlignment = Alignment.Center,
         ) {
-            if (done) Icon(Icons.Outlined.Check, null, tint = Palette.Bg0, modifier = Modifier.size(40.dp))
+            if (done) Icon(Icons.Outlined.Check, null, tint = Palette.Bg0, modifier = Modifier.size(32.dp))
             else Text("$n", style = Type.TitleM)
         }
-        Spacer(Modifier.width(28.dp))
+        Spacer(Modifier.width(20.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = Type.TitleM)
             Text(why, style = Type.Caption)

@@ -10,6 +10,7 @@ import com.aihuiji.meeting.core.model.MeetingRecord
 import com.aihuiji.meeting.core.model.MeetingState
 import com.aihuiji.meeting.core.model.ModelProvider
 import com.aihuiji.meeting.core.model.ProfileKind
+import com.aihuiji.meeting.core.model.ProfileTemplates
 import com.aihuiji.meeting.core.model.SecretSlot
 import com.aihuiji.meeting.core.model.Segment
 import com.aihuiji.meeting.core.model.ServerProfile
@@ -237,6 +238,9 @@ class HunyuanBackendTest {
         assertEquals("16k_zh_large", TencentAsrSigner.engineFor(Lang.ZH, false, "16k_zh_large"))
         assertEquals("16k_ja", TencentAsrSigner.engineFor(Lang.JA, false, "16k_zh_large"))
         assertEquals("16k_zh_en", TencentAsrSigner.engineFor(Lang.ZH, true, "16k_zh_large"))
+        assertEquals("Hy-ASR-3.0-preview", TencentAsrSigner.engineFor(Lang.ZH, false, "Hy-ASR-3.0-preview"))
+        assertEquals("Hy-ASR-3.0-preview", TencentAsrSigner.engineFor(Lang.EN, true, "Hy-ASR-3.0-preview"))
+        assertEquals("16k_ja", TencentAsrSigner.engineFor(Lang.JA, false, "Hy-ASR-3.0-preview"))
     }
 
     private fun asrConfig() = AsrSessionConfig("m1", Lang.ZH, false, setOf(Channel.LOCAL)) { 0 }
@@ -429,10 +433,14 @@ class HunyuanBackendTest {
         assertEquals(ModelProvider.SCH900S1, p.resolvedProvider())
         assertEquals("私有云", p.resolvedDisplayName())
         val c = ServerProfile("hunyuan-cloud", ProfileKind.PUBLIC_CLOUD)
-        assertEquals("https://api.hunyuan.cloud.tencent.com/v1", c.effectiveLlmBaseUrl)
-        assertEquals("hunyuan-turbos-latest", c.effectiveSummaryModel)
+        assertEquals("https://tokenhub.tencentmaas.com/v1", c.effectiveLlmBaseUrl)
+        assertEquals("hy3-preview", c.effectiveSummaryModel)
+        assertEquals("hy-mt3-pro", c.effectiveTranslationModel)
+        assertEquals("Hy-ASR-3.0-preview", c.effectiveAsrEngine)
         assertEquals(ModelProvider.TENCENT, c.resolvedProvider())
         assertEquals("公有云", c.resolvedDisplayName())
+        assertEquals(ProfileTemplates.PUBLIC.id, AppSettings().activeProfileId)
+        assertTrue(ProfileTemplates.PUBLIC.isDefault)
     }
 
     @Test

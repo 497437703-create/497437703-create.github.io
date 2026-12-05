@@ -2,8 +2,10 @@ package com.aihuiji.meeting.data
 
 import android.content.Context
 import com.aihuiji.meeting.core.model.AppSettings
+import com.aihuiji.meeting.core.model.HunyuanDefaults
 import com.aihuiji.meeting.core.model.ModelProvider
 import com.aihuiji.meeting.core.model.ProfileKind
+import com.aihuiji.meeting.core.model.ServerProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +49,15 @@ class SettingsStore(context: Context) {
         fun hashPin(pin: String): String =
             MessageDigest.getInstance("SHA-256").digest("aihuiji:$pin".toByteArray()).joinToString("") { "%02x".format(it) }
 
+        /** Retired public-cloud model ids → TokenHub latest HY (blank fields already use HunyuanDefaults). */
+        private val RETIRED_SUMMARY = setOf("hunyuan-turbos-latest", "hunyuan-turbo-latest", "hunyuan-turbo")
+        private val RETIRED_TRANSLATION = setOf("hunyuan-translation", "hunyuan-translation-lite", "hunyuan-translation-preview")
+        private val RETIRED_ASR_ENGINE = setOf("16k_zh_large")
+        private val RETIRED_LLM_BASE = setOf(
+            "https://api.hunyuan.cloud.tencent.com/v1",
+            "https://api.hunyuan.cloud.tencent.com/v1/",
+        )
+
         /** Fill displayName / provider after kind enum migration; keep profile ids so TokenVault keys stay valid. */
         fun migrateProfiles(settings: AppSettings): AppSettings {
             val profiles = settings.profiles.map { p ->
@@ -60,11 +71,15 @@ class SettingsStore(context: Context) {
                         ProfileKind.PUBLIC_CLOUD -> "公有云"
                     }
                 }
-                if (provider == p.provider && name == p.displayName) p
+                var next = if (provider == p.provider && name == p.displayName) p
                 else p.copy(provider = provider, displayName = name)
+                if (next.kind == ProfileKind.PUBLIC_CLOUD && next.resolvedProvider() == ModelProvider.TENCENT) {
+                    next = migratePublicHyModels(next)
+                }
+                next
             }
             val defaultId = profiles.firstOrNull { it.isDefault }?.id
-                ?: profiles.firstOrNull { it.kind == ProfileKind.PRIVATE_CLOUD }?.id
+                ?: profiles.firstOrNull { it.kind == ProfileKind.PUBLIC_CLOUD }?.id
                 ?: profiles.firstOrNull()?.id
             val withDefault = if (defaultId == null) {
                 profiles
@@ -76,6 +91,24 @@ class SettingsStore(context: Context) {
                 ?: settings.activeProfileId
             return if (withDefault == settings.profiles && active == settings.activeProfileId) settings
             else settings.copy(profiles = withDefault, activeProfileId = active)
+        }
+
+        private fun migratePublicHyModels(p: ServerProfile): ServerProfile {
+            var next = p
+            if (next.summaryModel in RETIRED_SUMMARY || next.summaryModel.isBlank()) {
+                next = next.copy(summaryModel = HunyuanDefaults.CLOUD_SUMMARY_MODEL)
+            }
+            if (next.translationModel in RETIRED_TRANSLATION || next.translationModel.isBlank()) {
+                next = next.copy(translationModel = HunyuanDefaults.CLOUD_TRANSLATION_MODEL)
+            }
+            if (next.asrEngine in RETIRED_ASR_ENGINE || next.asrEngine.isBlank()) {
+                next = next.copy(asrEngine = HunyuanDefaults.CLOUD_ASR_ENGINE_ZH)
+            }
+            val llm = next.llmBaseUrl.trim().trimEnd('/')
+            if (llm.isEmpty() || RETIRED_LLM_BASE.any { it.trimEnd('/') == llm }) {
+                next = next.copy(llmBaseUrl = HunyuanDefaults.CLOUD_LLM_BASE)
+            }
+            return next
         }
     }
 }

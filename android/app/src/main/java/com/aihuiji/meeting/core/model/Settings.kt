@@ -145,11 +145,16 @@ object HunyuanDefaults {
     const val TIMEOUT_SEC = 20
     const val SUMMARY_TIMEOUT_FACTOR = 6
 
-    const val CLOUD_LLM_BASE = "https://api.hunyuan.cloud.tencent.com/v1"
+    /**
+     * TokenHub OpenAI-compatible base (Owner 2026-12-05: 公有云测试 = 腾讯最新 HY).
+     * Legacy `api.hunyuan.cloud.tencent.com` models (turbos-latest / hunyuan-translation) are retired.
+     */
+    const val CLOUD_LLM_BASE = "https://tokenhub.tencentmaas.com/v1"
     const val CLOUD_ASR_HOST = "asr.cloud.tencent.com"
-    const val CLOUD_ASR_ENGINE_ZH = "16k_zh_large"
-    const val CLOUD_TRANSLATION_MODEL = "hunyuan-translation"
-    const val CLOUD_SUMMARY_MODEL = "hunyuan-turbos-latest"
+    /** Realtime ASR engine_model_type — 混元 ASR 大模型 2.0 (ZH/EN + dialects). */
+    const val CLOUD_ASR_ENGINE_ZH = "Hy-ASR-3.0-preview"
+    const val CLOUD_TRANSLATION_MODEL = "hy-mt3-pro"
+    const val CLOUD_SUMMARY_MODEL = "hy3-preview"
 
     const val ONPREM_ASR_PATH = "/v1/asr/stream"
     /** Default private-cloud ASR model id (editable in Settings). */
@@ -160,8 +165,8 @@ object HunyuanDefaults {
 
 /**
  * Built-in templates shipped with a fresh install (ids stable for TokenVault).
- * Test defaults (Owner 2026-12-03): 私有云 → lab SCH-900S1 Arc B70; 公有云 → 腾讯
- * (xCloud selectable, not default until Ready). URLs/tokens stay blank placeholders.
+ * Test defaults (Owner 2026-12-05): 公有云 → 腾讯最新 HY（ASR/翻译/纪要）；
+ * 私有云 → 公司实验室（无 SKU 入 UI）。xCloud selectable, not default until Ready.
  */
 object ProfileTemplates {
     val PRIVATE = ServerProfile(
@@ -172,14 +177,19 @@ object ProfileTemplates {
         // Lab host unknown until Owner pastes — leave blank; Settings hint explains.
         baseUrl = "",
         demoBackend = true,
-        isDefault = true,
+        isDefault = false,
     )
     val PUBLIC = ServerProfile(
         id = "hunyuan-cloud",
         kind = ProfileKind.PUBLIC_CLOUD,
         displayName = "公有云",
         provider = ModelProvider.TENCENT,
+        llmBaseUrl = HunyuanDefaults.CLOUD_LLM_BASE,
+        asrEngine = HunyuanDefaults.CLOUD_ASR_ENGINE_ZH,
+        translationModel = HunyuanDefaults.CLOUD_TRANSLATION_MODEL,
+        summaryModel = HunyuanDefaults.CLOUD_SUMMARY_MODEL,
         demoBackend = true,
+        isDefault = true,
     )
     val defaults: List<ServerProfile> get() = listOf(PRIVATE, PUBLIC)
 }
@@ -209,7 +219,7 @@ data class IconPos(val x: Int = -1, val y: Int = -1) {
 data class AppSettings(
     val onboardingDone: Boolean = false,
     val profiles: List<ServerProfile> = ProfileTemplates.defaults,
-    val activeProfileId: String = ProfileTemplates.PRIVATE.id,
+    val activeProfileId: String = ProfileTemplates.PUBLIC.id,
     /**
      * Allow falling back from unreachable 私有云 to a configured 公有云 profile.
      * Off by default — data leaving the enterprise network needs admin consent.

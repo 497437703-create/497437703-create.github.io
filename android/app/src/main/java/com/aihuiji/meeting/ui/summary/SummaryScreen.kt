@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -19,9 +20,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -81,6 +84,8 @@ import com.aihuiji.meeting.ui.components.PrimaryButton
 import com.aihuiji.meeting.ui.components.SecondaryButton
 import com.aihuiji.meeting.ui.components.SpeakerAvatar
 import com.aihuiji.meeting.ui.components.StatusPill
+import com.aihuiji.meeting.ui.components.SubpageDockSafeBottomMin
+import com.aihuiji.meeting.ui.components.SubpageHost
 import com.aihuiji.meeting.ui.components.ToolAction
 import com.aihuiji.meeting.ui.components.Waveform
 import com.aihuiji.meeting.ui.components.glass
@@ -111,8 +116,8 @@ fun SummaryScreen(meetingId: String, onBack: () -> Unit) {
     val generation by container.meetingController.generation.collectAsStateWithLifecycle()
     val record = meetings.firstOrNull { it.id == meetingId }
     if (record == null) {
-        Box(Modifier.fillMaxSize().background(Palette.Bg0), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        SubpageHost(widthFraction = 0.5f, maxWidth = 640.dp) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.summary_not_found), style = Type.TitleM)
                 Spacer(Modifier.height(24.dp))
                 SecondaryButton(stringResource(R.string.action_back), onBack)
@@ -136,20 +141,20 @@ fun SummaryScreen(meetingId: String, onBack: () -> Unit) {
         overlay = null
     }
 
-    Box(Modifier.fillMaxSize().background(Palette.Bg0)) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 32.dp)) {
+    Box(Modifier.fillMaxSize()) {
+        SubpageHost(contentPadding = 20.dp) {
             SummaryTopBar(record, onBack, onTemplate = { overlay = SummaryOverlay.Template }, onTakeAway = { TakeawayActivity.open(ctx, record.id) }, onDistribute = { overlay = SummaryOverlay.Distribute }, onExport = { overlay = SummaryOverlay.Export })
-            Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 SummaryTab.entries.forEach { t ->
-                    Chip(stringResource(tabLabel(t)), tab == t, { tab = t }, height = 64.dp)
+                    Chip(stringResource(tabLabel(t)), tab == t, { tab = t }, height = 56.dp)
                 }
                 Spacer(Modifier.weight(1f))
                 if (regenerating != null) {
                     StatusPill(stringResource(R.string.regenerating, (regenerating.progress * 100).toInt()), Palette.Brand400)
                 }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(12.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
                     SummaryTab.SUMMARY -> SummaryTabContent(record) { item, title -> overlay = SummaryOverlay.Trace(item, title) }
@@ -165,7 +170,7 @@ fun SummaryScreen(meetingId: String, onBack: () -> Unit) {
             visible = overlay is SummaryOverlay.Trace,
             enter = slideInHorizontally { it } + fadeIn(),
             exit = slideOutHorizontally { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.CenterEnd),
+            modifier = Modifier.align(Alignment.CenterEnd).padding(bottom = SubpageDockSafeBottomMin),
         ) {
             (overlay as? SummaryOverlay.Trace)?.let { t ->
                 TraceDrawer(record, t.item, t.title, player, onLocate = locate, onClose = { overlay = null })
@@ -512,25 +517,40 @@ private fun TraceDrawer(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TemplatePicker(current: String, onPick: (String) -> Unit, onClose: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Palette.Bg0.copy(alpha = 0.6f)).pressable(onClick = onClose), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(1280.dp).clip(RoundedCornerShape(32.dp)).background(Palette.Bg2).pressable(onClick = {}).padding(40.dp)) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(Palette.Bg0.copy(alpha = 0.6f)).pressable(onClick = onClose),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        val bottomClear = maxOf(SubpageDockSafeBottomMin, maxHeight * 0.22f)
+        Column(
+            Modifier
+                .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = bottomClear)
+                .widthIn(max = 1100.dp)
+                .fillMaxWidth(0.88f)
+                .heightIn(max = maxHeight - bottomClear - 16.dp)
+                .clip(RoundedCornerShape(32.dp))
+                .background(Palette.Bg2)
+                .pressable(onClick = {})
+                .verticalScroll(rememberScrollState())
+                .padding(28.dp),
+        ) {
             Text(stringResource(R.string.template_picker_title), style = Type.TitleL)
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.template_picker_hint), style = Type.Caption)
-            Spacer(Modifier.height(24.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            Spacer(Modifier.height(20.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Templates.all.forEach { t ->
                     val selected = t.id == current
                     Column(
                         Modifier
-                            .width(280.dp)
-                            .height(230.dp)
+                            .width(240.dp)
+                            .height(180.dp)
                             .clip(RoundedCornerShape(24.dp))
                             .then(if (selected) Modifier.background(Palette.BrandGradient) else Modifier.glass(24.dp))
                             .pressable { onPick(t.id) }
-                            .padding(24.dp),
+                            .padding(20.dp),
                     ) {
-                        Icon(Labels.templateIcon(t.id), null, tint = Palette.Text1, modifier = Modifier.size(40.dp))
+                        Icon(Labels.templateIcon(t.id), null, tint = Palette.Text1, modifier = Modifier.size(36.dp))
                         Spacer(Modifier.weight(1f))
                         Text(stringResource(Labels.template(t.id)), style = Type.TitleM)
                         Spacer(Modifier.height(6.dp))
@@ -549,15 +569,17 @@ private fun TemplatePicker(current: String, onPick: (String) -> Unit, onClose: (
 
 @Composable
 internal fun ExportMenu(onPick: (ExportFormat) -> Unit, onClose: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Palette.Bg0.copy(alpha = 0.6f)).pressable(onClick = onClose), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(720.dp).clip(RoundedCornerShape(32.dp)).background(Palette.Bg2).pressable(onClick = {}).padding(40.dp)) {
+    SubpageHost(widthFraction = 0.55f, maxWidth = 720.dp, scrimAlpha = 0.6f, contentPadding = 28.dp) {
+        Column(Modifier.fillMaxWidth().pressable(onClick = {})) {
             Text(stringResource(R.string.export_title), style = Type.TitleL)
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
             ExportOption(Icons.Outlined.PictureAsPdf, "PDF", stringResource(R.string.export_pdf_hint)) { onPick(ExportFormat.PDF) }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
             ExportOption(Icons.Outlined.Description, "Markdown", stringResource(R.string.export_md_hint)) { onPick(ExportFormat.MARKDOWN) }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
             ExportOption(Icons.Outlined.TextSnippet, stringResource(R.string.export_txt), stringResource(R.string.export_txt_hint)) { onPick(ExportFormat.TEXT) }
+            Spacer(Modifier.height(16.dp))
+            SecondaryButton(stringResource(R.string.action_close), onClose)
         }
     }
 }

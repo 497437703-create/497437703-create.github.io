@@ -87,11 +87,20 @@ object TencentAsrSigner {
         "word_info" to "0",
     )
 
-    /** The configured engine is used for Chinese; other languages use Tencent's per-language 16 kHz engines. */
-    fun engineFor(lang: Lang, autoDetect: Boolean, zhEngine: String): String = when {
-        autoDetect -> "16k_zh_en"
-        lang == Lang.ZH -> zhEngine
-        else -> "16k_${lang.code}"
+    /**
+     * Chinese uses the configured engine (default [HunyuanDefaults.CLOUD_ASR_ENGINE_ZH]).
+     * Latest HY ASR already covers ZH/EN/dialects, so auto-detect / EN reuse it;
+     * other languages still use Tencent's per-language 16 kHz engines.
+     */
+    fun engineFor(lang: Lang, autoDetect: Boolean, zhEngine: String): String {
+        val hyAsr = zhEngine.startsWith("Hy-ASR", ignoreCase = true) ||
+            zhEngine.startsWith("hy-asr", ignoreCase = true)
+        return when {
+            hyAsr && (autoDetect || lang == Lang.ZH || lang == Lang.EN) -> zhEngine
+            autoDetect -> "16k_zh_en"
+            lang == Lang.ZH -> zhEngine
+            else -> "16k_${lang.code}"
+        }
     }
 }
 

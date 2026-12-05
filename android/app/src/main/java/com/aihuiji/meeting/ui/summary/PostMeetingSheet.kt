@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,6 +62,7 @@ import com.aihuiji.meeting.export.TreeSink
 import com.aihuiji.meeting.share.QrImage
 import com.aihuiji.meeting.ui.components.PrimaryButton
 import com.aihuiji.meeting.ui.components.SecondaryButton
+import com.aihuiji.meeting.ui.components.SubpageDockSafeBottomMin
 import com.aihuiji.meeting.ui.components.pressable
 import com.aihuiji.meeting.ui.theme.Palette
 import com.aihuiji.meeting.ui.theme.Type
@@ -123,23 +125,25 @@ fun PostMeetingSheet(record: MeetingRecord, onShareLink: () -> Unit, onExport: (
             .fillMaxSize()
             .background(Palette.Bg0.copy(alpha = 0.72f))
             .pressable(onClick = onClose)
-            .systemBarsPadding()
-            .padding(16.dp),
-        contentAlignment = Alignment.Center,
+            .systemBarsPadding(),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        // Compact metrics so dual cards + actions fit on ~1080dp-tall boards without cropping.
+        // Compact metrics so dual cards + actions fit above the start dock.
+        val bottomClear = maxOf(SubpageDockSafeBottomMin, maxHeight * 0.18f)
         val wide = maxWidth >= 960.dp
         val qr = when {
-            maxHeight < 720.dp -> 140.dp
-            maxHeight < 900.dp -> 168.dp
-            else -> 184.dp
+            maxHeight < 720.dp -> 120.dp
+            maxHeight < 900.dp -> 148.dp
+            else -> 168.dp
         }
-        val pad = 18.dp
-        val btnH = 56.dp
+        val pad = 16.dp
+        val btnH = 52.dp
         Column(
             Modifier
-                .widthIn(max = 1080.dp)
-                .fillMaxWidth(if (wide) 0.86f else 1f)
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomClear)
+                .widthIn(max = 1000.dp)
+                .fillMaxWidth(if (wide) 0.82f else 1f)
+                .heightIn(max = maxHeight - bottomClear - 12.dp)
                 .clip(shape)
                 .background(Palette.Bg2)
                 .border(1.dp, Palette.Stroke, shape)

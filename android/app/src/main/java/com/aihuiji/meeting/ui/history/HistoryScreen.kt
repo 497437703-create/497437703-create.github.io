@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aihuiji.meeting.R
 import com.aihuiji.meeting.container
 import com.aihuiji.meeting.ui.components.IconCircleButton
+import com.aihuiji.meeting.ui.components.SubpageHost
 import com.aihuiji.meeting.ui.home.MeetingCard
 import com.aihuiji.meeting.ui.theme.Palette
 import com.aihuiji.meeting.ui.theme.Type
@@ -55,50 +56,51 @@ fun HistoryScreen(onOpen: (String) -> Unit, onSettings: () -> Unit, onBack: () -
     var dismissedRecovery by remember { mutableStateOf(false) }
     val unfinished = remember(meetings) { container.repository.unfinished(container.meetingController.live.value?.record?.id) }
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(Palette.Bg0).padding(48.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconCircleButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack, size = 80.dp)
-            Spacer(Modifier.width(24.dp))
-            Column {
-                Text(stringResource(R.string.history_title), style = Type.TitleL)
-                Text(stringResource(R.string.history_retention, settings.retentionDays, settings.localCacheLimit), style = Type.Caption, color = Palette.Text2.copy(alpha = 0.8f))
+        SubpageHost(contentPadding = 24.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconCircleButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack, size = 72.dp)
+                Spacer(Modifier.width(20.dp))
+                Column {
+                    Text(stringResource(R.string.history_title), style = Type.TitleL)
+                    Text(stringResource(R.string.history_retention, settings.retentionDays, settings.localCacheLimit), style = Type.Caption, color = Palette.Text2.copy(alpha = 0.8f))
+                }
+                Spacer(Modifier.weight(1f))
+                ToolAction(Icons.Outlined.FactCheck, stringResource(R.string.action_self_check), { selfCheck = true })
+                Spacer(Modifier.width(16.dp))
+                ToolAction(Icons.Outlined.Settings, stringResource(R.string.action_settings), onSettings)
             }
-            Spacer(Modifier.weight(1f))
-            ToolAction(Icons.Outlined.FactCheck, stringResource(R.string.action_self_check), { selfCheck = true })
-            Spacer(Modifier.width(16.dp))
-            ToolAction(Icons.Outlined.Settings, stringResource(R.string.action_settings), onSettings)
-        }
-        if (unfinished.isNotEmpty() && !dismissedRecovery) {
-            Spacer(Modifier.height(24.dp))
-            RecoveryBanner(unfinished.first(), onRecover = {
-                container.meetingController.recover(it.id)
-                onOpen(it.id)
-            }, onDismiss = { dismissedRecovery = true })
-        }
-        Spacer(Modifier.height(32.dp))
-        if (meetings.isEmpty()) {
-            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Box(
-                    Modifier.size(120.dp).clip(CircleShape).background(Palette.Brand500.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Outlined.Mic, null, tint = Palette.Brand400, modifier = Modifier.size(56.dp)) }
-                Spacer(Modifier.height(24.dp))
-                Text(stringResource(R.string.recent_empty), style = Type.TitleM)
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.history_empty_hint), style = Type.Caption)
+            if (unfinished.isNotEmpty() && !dismissedRecovery) {
+                Spacer(Modifier.height(16.dp))
+                RecoveryBanner(unfinished.first(), onRecover = {
+                    container.meetingController.recover(it.id)
+                    onOpen(it.id)
+                }, onDismiss = { dismissedRecovery = true })
             }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
-                items(meetings, key = { it.id }) { m -> MeetingCard(m) { onOpen(m.id) } }
+            Spacer(Modifier.height(20.dp))
+            if (meetings.isEmpty()) {
+                Column(Modifier.weight(1f).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Box(
+                        Modifier.size(100.dp).clip(CircleShape).background(Palette.Brand500.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Outlined.Mic, null, tint = Palette.Brand400, modifier = Modifier.size(48.dp)) }
+                    Spacer(Modifier.height(20.dp))
+                    Text(stringResource(R.string.recent_empty), style = Type.TitleM)
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.history_empty_hint), style = Type.Caption)
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    items(meetings, key = { it.id }) { m -> MeetingCard(m) { onOpen(m.id) } }
+                }
             }
         }
-    }
-    if (selfCheck) {
-        SelfCheckOverlay(mode = MeetingMode.VIDEO, standalone = true, onProceed = { selfCheck = false }, onCancel = { selfCheck = false })
-    }
+        if (selfCheck) {
+            SelfCheckOverlay(mode = MeetingMode.VIDEO, standalone = true, onProceed = { selfCheck = false }, onCancel = { selfCheck = false })
+        }
     }
 }
