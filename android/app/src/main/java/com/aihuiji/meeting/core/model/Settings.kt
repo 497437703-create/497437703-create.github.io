@@ -70,6 +70,8 @@ data class ServerProfile(
     val demoBackend: Boolean = true,
     /** On-prem: streaming ASR WebSocket path on [baseUrl]. */
     val asrPath: String = "",
+    /** On-prem: ASR model id sent on the stream (optional query `model=`). */
+    val asrModel: String = "",
     /** OpenAI-compatible chat endpoint for translation / minutes models. */
     val llmBaseUrl: String = "",
     /** Public (Tencent): Cloud AppId for real-time ASR (not a secret). */
@@ -119,6 +121,10 @@ data class ServerProfile(
     }
 
     val effectiveAsrPath: String get() = asrPath.ifBlank { HunyuanDefaults.ONPREM_ASR_PATH }
+    val effectiveAsrModel: String
+        get() = asrModel.ifBlank {
+            if (isPublicCloud) "" else HunyuanDefaults.ONPREM_ASR_MODEL
+        }
     val effectiveLlmBaseUrl: String
         get() = llmBaseUrl.trim().trimEnd('/').ifBlank {
             if (isPublicCloud) HunyuanDefaults.CLOUD_LLM_BASE
@@ -146,6 +152,8 @@ object HunyuanDefaults {
     const val CLOUD_SUMMARY_MODEL = "hunyuan-turbos-latest"
 
     const val ONPREM_ASR_PATH = "/v1/asr/stream"
+    /** Default private-cloud ASR model id (editable in Settings). */
+    const val ONPREM_ASR_MODEL = "Hunyuan-ASR"
     const val ONPREM_TRANSLATION_MODEL = "Hunyuan-MT-7B"
     const val ONPREM_SUMMARY_MODEL = "Hunyuan-A13B-Instruct"
 }

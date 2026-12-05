@@ -69,7 +69,6 @@ import com.aihuiji.meeting.ui.components.Chip
 import com.aihuiji.meeting.ui.components.IconCircleButton
 import com.aihuiji.meeting.ui.components.PrimaryButton
 import com.aihuiji.meeting.ui.components.SecondaryButton
-import com.aihuiji.meeting.ui.components.StatusPill
 import com.aihuiji.meeting.ui.components.glass
 import com.aihuiji.meeting.ui.components.pressable
 import com.aihuiji.meeting.ui.labels.Labels
@@ -139,9 +138,7 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit) {
                         if (profile.isPublicCloud) PublicCloudSimpleEditor(profile)
                         else PrivateCloudEditor(profile)
                     }
-                    SwitchRow(stringResource(R.string.settings_fallback), s.allowCloudFallback) { v ->
-                        update { it.copy(allowCloudFallback = v) }
-                    }
+                    // allowCloudFallback stays false by default; no user-facing toggle.
                 }
                 Section(stringResource(R.string.settings_meeting_defaults)) {
                     Labeled(stringResource(R.string.field_panel_layout)) {
@@ -277,7 +274,7 @@ private fun CloudKindTabs(selected: ProfileKind, onSelect: (ProfileKind) -> Unit
     }
 }
 
-/** 公有云 tab: minimal — status + 密钥 placeholder (no URL/path walls). */
+/** 公有云 tab: 密钥 + 测试连接 only (kind already shown by top tabs). */
 @Composable
 private fun PublicCloudSimpleEditor(profile: ServerProfile) {
     val ctx = LocalContext.current
@@ -287,9 +284,6 @@ private fun PublicCloudSimpleEditor(profile: ServerProfile) {
     var testing by remember { mutableStateOf(false) }
     val okText = stringResource(R.string.test_ok)
     val failText = stringResource(R.string.test_failed)
-    fun save(edit: (ServerProfile) -> ServerProfile) = container.settings.update { s ->
-        s.copy(profiles = s.profiles.map { if (it.id == profile.id) edit(it) else it })
-    }
 
     Column(
         Modifier
@@ -300,28 +294,21 @@ private fun PublicCloudSimpleEditor(profile: ServerProfile) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        StatusPill(stringResource(R.string.profile_public_cloud), Palette.Success)
         SecretField(stringResource(R.string.field_cloud_secret), profile.id, SecretSlot.API_KEY)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.profile_demo), style = Type.Label)
-            Spacer(Modifier.width(16.dp))
-            BigSwitch(profile.demoBackend, { v -> save { it.copy(demoBackend = v) } })
-            Spacer(Modifier.weight(1f))
-            PrimaryButton(stringResource(R.string.profile_test), {
-                if (testing) return@PrimaryButton
-                testing = true
-                result = null
-                scope.launch {
-                    val p = container.settings.value.profiles.first { it.id == profile.id }
-                    result = when (val h = container.providers.open(p).health()) {
-                        is HealthResult.Ok -> "$okText · ${h.latencyMs} ms"
-                        is HealthResult.Unavailable -> "$failText · " + (h.error?.let { ProviderErrorText.describe(ctx, it) } ?: h.reason)
-                        HealthResult.NotConfigured -> failText
-                    }
-                    testing = false
+        PrimaryButton(stringResource(R.string.profile_test), {
+            if (testing) return@PrimaryButton
+            testing = true
+            result = null
+            scope.launch {
+                val p = container.settings.value.profiles.first { it.id == profile.id }
+                result = when (val h = container.providers.open(p).health()) {
+                    is HealthResult.Ok -> "$okText · ${h.latencyMs} ms"
+                    is HealthResult.Unavailable -> "$failText · " + (h.error?.let { ProviderErrorText.describe(ctx, it) } ?: h.reason)
+                    HealthResult.NotConfigured -> failText
                 }
-            }, height = 64.dp, enabled = !testing)
-        }
+                testing = false
+            }
+        }, height = 64.dp, enabled = !testing)
         result?.let { Text(it, style = Type.Caption, color = if (it.startsWith(okText)) Palette.Success else Palette.Warning) }
     }
 }
@@ -349,7 +336,7 @@ private fun PrivateCloudEditor(profile: ServerProfile) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        StatusPill(stringResource(R.string.profile_private_cloud), Palette.Success)
+        // Kind label is only on the top 公有云|私有云 tabs — no in-panel status pill.
         ConfigField(stringResource(R.string.profile_display_name), profile.displayName, stringResource(R.string.profile_private_cloud)) { v ->
             save { it.copy(displayName = v.trim()) }
         }
@@ -357,43 +344,39 @@ private fun PrivateCloudEditor(profile: ServerProfile) {
         ConfigField(stringResource(R.string.field_asr_path), profile.asrPath, stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_ASR_PATH)) { v -> save { it.copy(asrPath = v.trim()) } }
         ConfigField(stringResource(R.string.field_llm_url_onprem), profile.llmBaseUrl, stringResource(R.string.field_llm_url_onprem_hint)) { v -> save { it.copy(llmBaseUrl = v.trim()) } }
         SecretField(stringResource(R.string.field_token), profile.id, SecretSlot.TOKEN)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            ConfigField(
-                stringResource(R.string.field_translation_model),
-                profile.translationModel,
-                stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_TRANSLATION_MODEL),
-                Modifier.weight(1f),
-            ) { v -> save { it.copy(translationModel = v.trim()) } }
-            ConfigField(
-                stringResource(R.string.field_summary_model),
-                profile.summaryModel,
-                stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_SUMMARY_MODEL),
-                Modifier.weight(1f),
-            ) { v -> save { it.copy(summaryModel = v.trim()) } }
-        }
+        // Three independent model fields (ASR / translation / minutes) — not combined in one row.
+        ConfigField(
+            stringResource(R.string.field_asr_model),
+            profile.asrModel,
+            stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_ASR_MODEL),
+        ) { v -> save { it.copy(asrModel = v.trim()) } }
+        ConfigField(
+            stringResource(R.string.field_translation_model),
+            profile.translationModel,
+            stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_TRANSLATION_MODEL),
+        ) { v -> save { it.copy(translationModel = v.trim()) } }
+        ConfigField(
+            stringResource(R.string.field_summary_model),
+            profile.summaryModel,
+            stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_SUMMARY_MODEL),
+        ) { v -> save { it.copy(summaryModel = v.trim()) } }
         Labeled(stringResource(R.string.field_timeout)) {
             listOf(10, 20, 30, 60).forEach { sec -> Chip(stringResource(R.string.seconds, sec), profile.timeoutSec == sec, { save { it.copy(timeoutSec = sec) } }) }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.profile_demo), style = Type.Label)
-            Spacer(Modifier.width(16.dp))
-            BigSwitch(profile.demoBackend, { v -> save { it.copy(demoBackend = v) } })
-            Spacer(Modifier.weight(1f))
-            PrimaryButton(stringResource(R.string.profile_test), {
-                if (testing) return@PrimaryButton
-                testing = true
-                result = null
-                scope.launch {
-                    val p = container.settings.value.profiles.first { it.id == profile.id }
-                    result = when (val h = container.providers.open(p).health()) {
-                        is HealthResult.Ok -> "$okText · ${h.latencyMs} ms · ${h.capabilities.modelVersion}"
-                        is HealthResult.Unavailable -> "$failText · " + (h.error?.let { ProviderErrorText.describe(ctx, it) } ?: h.reason)
-                        HealthResult.NotConfigured -> failText
-                    }
-                    testing = false
+        PrimaryButton(stringResource(R.string.profile_test), {
+            if (testing) return@PrimaryButton
+            testing = true
+            result = null
+            scope.launch {
+                val p = container.settings.value.profiles.first { it.id == profile.id }
+                result = when (val h = container.providers.open(p).health()) {
+                    is HealthResult.Ok -> "$okText · ${h.latencyMs} ms · ${h.capabilities.modelVersion}"
+                    is HealthResult.Unavailable -> "$failText · " + (h.error?.let { ProviderErrorText.describe(ctx, it) } ?: h.reason)
+                    HealthResult.NotConfigured -> failText
                 }
-            }, height = 64.dp, enabled = !testing)
-        }
+                testing = false
+            }
+        }, height = 64.dp, enabled = !testing)
         val url = profile.baseUrl.ifBlank { profile.llmBaseUrl }
         if (url.startsWith("http://") || profile.llmBaseUrl.startsWith("http://")) {
             Text(stringResource(R.string.profile_cleartext), style = Type.Caption, color = Palette.Warning)

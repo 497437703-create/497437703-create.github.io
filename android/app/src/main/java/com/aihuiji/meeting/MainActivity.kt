@@ -129,7 +129,10 @@ class MainActivity : ComponentActivity() {
                     onSettings = { push(Route.Settings) },
                     onBack = { finish() },
                 )
-                Route.Permissions -> PermissionsScreen(onDone = { stack.removeAt(stack.lastIndex) })
+                Route.Permissions -> PermissionsScreen(
+                    onDone = { if (stack.size > 1) stack.removeAt(stack.lastIndex) else finish() },
+                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) else finish() },
+                )
                 is Route.Generating -> GeneratingScreen(route.id, onDone = { replaceTop(Route.Summary(route.id)) }, onHome = { finish() })
                 is Route.Summary -> SummaryScreen(route.id, onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) else finish() })
                 Route.Settings -> SettingsScreen(onBack = { stack.removeAt(stack.lastIndex) }, onPermissions = { push(Route.Permissions) })

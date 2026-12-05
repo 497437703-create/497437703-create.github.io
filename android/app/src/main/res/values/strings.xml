@@ -340,6 +340,7 @@
     <string name="field_cloud_secret">密钥</string>
     <string name="field_cloud_secret_hint">粘贴公有云密钥</string>
     <string name="field_asr_engine">识别引擎（中文会议）</string>
+    <string name="field_asr_model">语音识别模型</string>
     <string name="field_translation_model">翻译模型</string>
     <string name="field_summary_model">纪要模型</string>
     <string name="field_share_url">分享地址</string>

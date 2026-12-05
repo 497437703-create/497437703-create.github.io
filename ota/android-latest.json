@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261205.001",
-  "versionCode": 61205001,
-  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-btn-press.apk",
-  "sha256": "ac65a7ff89d653d0b98d0aa2e2c6e060c75f1f41ca3284528c975e8fe5ec0a4d",
-  "notes": "AI 会记：按钮按压保留底色，不再只剩裸文字；v20261205.001。",
+  "versionName": "v20261205.002",
+  "versionCode": 61205002,
+  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-cloud-cleanup.apk",
+  "sha256": "6baa4b3581a6499771c114047454ed7bbd4ace5ffaac0a779c4dc2e1c1380131",
+  "notes": "AI 会记：设置去重云标签/演示/回退；私有云三模型字段；授权页返回；v20261205.002。",
   "minSdk": 28
 }

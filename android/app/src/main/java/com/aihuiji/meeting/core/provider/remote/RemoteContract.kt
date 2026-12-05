@@ -13,7 +13,7 @@ import kotlinx.serialization.json.Json
  * Auth: `Authorization: Bearer <token>` on every call.
  *
  * - `GET  /v1/health`                         → [HealthDto]
- * - `WSS  /v1/asr/stream?meeting=&lang=&auto=&channels=local,remote`
+ * - `WSS  /v1/asr/stream?meeting=&lang=&auto=&channels=local,remote&model=` (model optional)
  *     client → server binary: `[u8 channel(0=local,1=remote)][i64 BE offsetMs][PCM16 LE 16 kHz mono]`
  *     client → server text:   [ControlDto] (`pause`, `resume`, `end`)
  *     server → client text:   [AsrEventDto] (`partial`, `final`, `closed`)

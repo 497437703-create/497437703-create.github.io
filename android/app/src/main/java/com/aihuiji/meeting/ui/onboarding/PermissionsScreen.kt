@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -44,6 +45,7 @@ import com.aihuiji.meeting.R
 import com.aihuiji.meeting.audio.AudioDevices
 import com.aihuiji.meeting.container
 import com.aihuiji.meeting.ui.components.BrandWordmark
+import com.aihuiji.meeting.ui.components.IconCircleButton
 import com.aihuiji.meeting.ui.components.PrimaryButton
 import com.aihuiji.meeting.ui.components.SecondaryButton
 import com.aihuiji.meeting.ui.components.StatusPill
@@ -52,7 +54,7 @@ import com.aihuiji.meeting.ui.theme.Type
 
 /** S22 first-run permission guide for APK delivery: explain first, then trigger each system prompt. */
 @Composable
-fun PermissionsScreen(onDone: () -> Unit) {
+fun PermissionsScreen(onDone: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     var captureUnderstood by remember { mutableStateOf(false) }
@@ -75,7 +77,16 @@ fun PermissionsScreen(onDone: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(Palette.Bg0), contentAlignment = Alignment.Center) {
         Column(Modifier.width(1400.dp)) {
-            BrandWordmark(size = 72.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconCircleButton(
+                    Icons.AutoMirrored.Outlined.ArrowBack,
+                    stringResource(R.string.action_back),
+                    onBack,
+                    size = 72.dp,
+                )
+                Spacer(Modifier.width(20.dp))
+                BrandWordmark(size = 72.dp)
+            }
             Spacer(Modifier.height(32.dp))
             Text(stringResource(R.string.onboarding_title), style = Type.TitleL)
             Spacer(Modifier.height(8.dp))

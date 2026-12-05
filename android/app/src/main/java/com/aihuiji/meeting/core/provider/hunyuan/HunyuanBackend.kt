@@ -118,7 +118,7 @@ object HunyuanBackend {
         val chat = HunyuanChatClient(profile.effectiveLlmBaseUrl, token, profile.timeoutSec, onPrem = true)
         val client = RemoteClient(base.ifBlank { "http://unset.invalid" }, profile.timeoutSec, token)
         val notConfigured = if (base.isBlank()) ProviderException(ProviderErrorKind.NOT_CONFIGURED, ServiceKind.GATEWAY, detail = "baseUrl") else null
-        val remoteAsr = RemoteAsrProvider(client, spoolDir, profile.effectiveAsrPath)
+        val remoteAsr = RemoteAsrProvider(client, spoolDir, profile.effectiveAsrPath, profile.effectiveAsrModel)
         val remoteMinutes = RemoteMinutesProvider(client)
         return ProviderBundle(
             location = ProviderLocation.REMOTE,

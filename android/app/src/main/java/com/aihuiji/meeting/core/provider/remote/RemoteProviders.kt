@@ -127,10 +127,11 @@ class RemoteAsrProvider(
     private val client: RemoteClient,
     private val spoolDir: File,
     private val path: String = "/v1/asr/stream",
+    private val model: String = "",
 ) : AsrProvider {
     override val location = ProviderLocation.REMOTE
     override suspend fun open(config: AsrSessionConfig): AsrSession =
-        RemoteAsrSession(client, config, FrameSpool(File(spoolDir, "${config.meetingId}.spool")), path)
+        RemoteAsrSession(client, config, FrameSpool(File(spoolDir, "${config.meetingId}.spool")), path, model)
 }
 
 /**
@@ -142,6 +143,7 @@ class RemoteAsrSession(
     private val config: AsrSessionConfig,
     private val spool: FrameSpool,
     private val path: String = "/v1/asr/stream",
+    private val model: String = "",
 ) : AsrSession {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _events = MutableSharedFlow<AsrEvent>(extraBufferCapacity = 512)
@@ -162,8 +164,9 @@ class RemoteAsrSession(
     private fun connect() {
         if (closed) return
         val channels = config.channels.joinToString(",") { it.name.lowercase() }
+        val modelQ = model.trim().takeIf { it.isNotEmpty() }?.let { "&model=${java.net.URLEncoder.encode(it, "UTF-8")}" }.orEmpty()
         val query = "$path?meeting=${config.meetingId}&lang=${config.primaryLang.code}" +
-            "&auto=${config.autoDetect}&channels=$channels"
+            "&auto=${config.autoDetect}&channels=$channels$modelQ"
         val req = client.request("").url(client.wsUrl(query)).build()
         client.http.newWebSocket(req, Listener())
     }
