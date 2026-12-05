@@ -515,7 +515,10 @@ private fun PinGate(creating: Boolean, onSubmit: (String) -> Boolean, onBack: ()
                     row.forEach { k ->
                         Box(
                             Modifier.size(120.dp, 96.dp).clip(RoundedCornerShape(28.dp))
-                                .then(if (k == "OK") Modifier.background(Palette.BrandGradient) else Modifier.glass(28.dp))
+                                .then(
+                                    if (k == "OK") Modifier.background(Palette.BrandGradient)
+                                    else Modifier.glass(28.dp, alpha = 0.95f, color = Palette.Bg2),
+                                )
                                 .pressable {
                                     error = false
                                     when (k) {

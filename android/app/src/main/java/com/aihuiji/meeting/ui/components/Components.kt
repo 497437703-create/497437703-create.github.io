@@ -39,7 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -72,7 +72,12 @@ fun Modifier.glass(radius: Dp = 24.dp, alpha: Float = 0.88f, color: Color = Pale
         .border(1.dp, Palette.Stroke, shape)
 }
 
-/** Press feedback within 80 ms: brighten + scale 0.97 (§4.4). No hover dependency. */
+/**
+ * Press feedback within ~80 ms (§4.4): brighten overlay on top of existing chrome.
+ *
+ * Do **not** scale or clear the background — on Mali G52 / overlay surfaces, `Modifier.scale`
+ * during press made glass/button fills disappear and left naked digits/labels (device PIN keypad).
+ */
 @Composable
 fun Modifier.pressable(
     enabled: Boolean = true,
@@ -81,11 +86,15 @@ fun Modifier.pressable(
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, tween(80), label = "press")
     return this
-        .scale(scale)
         .clickable(interactionSource = source, indication = null, enabled = enabled, role = role, onClick = onClick)
-        .drawBehind { if (pressed) drawRect(Color(0x22FFFFFF)) }
+        .drawWithContent {
+            drawContent()
+            if (enabled && pressed) {
+                // Keep fill + border; only add a light wash so chrome stays visible.
+                drawRect(Color(0x40FFFFFF))
+            }
+        }
 }
 
 @Composable

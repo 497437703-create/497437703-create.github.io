@@ -83,6 +83,7 @@ import com.aihuiji.meeting.ui.components.BigSwitch
 import com.aihuiji.meeting.ui.components.BrandLogo
 import com.aihuiji.meeting.ui.components.Chip
 import com.aihuiji.meeting.ui.components.Waveform
+import com.aihuiji.meeting.ui.components.glass
 import com.aihuiji.meeting.ui.components.pressable
 import com.aihuiji.meeting.ui.labels.Labels
 import com.aihuiji.meeting.ui.theme.Palette
@@ -124,7 +125,10 @@ internal fun BarIcon(icon: ImageVector, description: String, onClick: () -> Unit
         Modifier
             .size(60.dp)
             .clip(CircleShape)
-            .then(if (selected) Modifier.background(Palette.Brand500.copy(alpha = 0.85f)) else Modifier)
+            .then(
+                if (selected) Modifier.background(Palette.Brand500.copy(alpha = 0.85f))
+                else Modifier.glass(radius = 30.dp, alpha = 0.72f),
+            )
             .pressable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -146,7 +150,10 @@ internal fun BarPill(
         Modifier
             .height(60.dp)
             .clip(CircleShape)
-            .then(if (active) Modifier.background(Palette.Brand500.copy(alpha = 0.35f)) else Modifier)
+            .then(
+                if (active) Modifier.background(Palette.Brand500.copy(alpha = 0.45f))
+                else Modifier.glass(radius = 30.dp, alpha = 0.72f),
+            )
             .alpha(if (enabled) 1f else 0.4f)
             .pressable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp),
