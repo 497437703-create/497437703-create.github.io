@@ -247,39 +247,39 @@ fun ShareQrDialog(url: String, code: String, onClose: () -> Unit, expiresAt: Lon
     Box(Modifier.fillMaxSize().background(Palette.Bg0.copy(alpha = 0.75f)).pressable(onClick = onClose), contentAlignment = Alignment.Center) {
         Column(
             Modifier
-                .width(600.dp)
-                .clip(RoundedCornerShape(32.dp))
+                .width(480.dp)
+                .clip(RoundedCornerShape(24.dp))
                 .background(Palette.Bg2)
-                .border(1.dp, Palette.Stroke, RoundedCornerShape(32.dp))
+                .border(1.dp, Palette.Stroke, RoundedCornerShape(24.dp))
                 .pressable(onClick = {})
-                .padding(40.dp),
+                .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth()) {
                 Spacer(Modifier.weight(1f))
-                IconCircleButton(Icons.Outlined.Close, stringResource(R.string.action_close), onClose, size = 64.dp)
+                IconCircleButton(Icons.Outlined.Close, stringResource(R.string.action_close), onClose, size = 48.dp)
             }
-            Box(Modifier.size(360.dp).clip(RoundedCornerShape(24.dp)).background(Palette.Text1).padding(16.dp)) {
+            Box(Modifier.size(220.dp).clip(RoundedCornerShape(16.dp)).background(Palette.Text1).padding(12.dp)) {
                 QrImage(url, Modifier.fillMaxSize())
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.meeting_code), style = Type.Caption)
-            Text(code, style = Type.Display.copy(letterSpacing = 8.sp, fontFeatureSettings = "tnum"))
-            Spacer(Modifier.height(12.dp))
-            Text(title, style = Type.Body, color = Palette.Text2, textAlign = TextAlign.Center)
+            Text(code, style = Type.TitleL.copy(letterSpacing = 6.sp, fontFeatureSettings = "tnum"))
             Spacer(Modifier.height(8.dp))
+            Text(title, style = Type.Body, color = Palette.Text2, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(6.dp))
             Text(url, style = Type.Caption, color = Palette.TextTrans, textAlign = TextAlign.Center)
             expiresAt?.let {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(stringResource(R.string.share_expires, SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).format(Date(it))), style = Type.Caption)
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
             SecondaryButton(stringResource(R.string.action_share_link), {
                 ctx.startActivity(
                     Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), null)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
-            }, height = 72.dp)
+            }, height = 56.dp)
         }
     }
 }

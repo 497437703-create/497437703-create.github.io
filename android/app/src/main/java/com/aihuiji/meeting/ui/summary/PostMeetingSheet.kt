@@ -9,9 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aihuiji.meeting.R
@@ -75,7 +73,7 @@ import java.util.Locale
 
 /**
  * Shown once the minutes are ready: take them away by saving to a folder on this display, or by scanning
- * a QR code. The existing share link and PDF / Markdown / TXT export stay one tap away at the bottom.
+ * a QR code. Sized compactly so the full sheet fits on G1 / Pad landscape without clipping.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -119,23 +117,29 @@ fun PostMeetingSheet(record: MeetingRecord, onShareLink: () -> Unit, onExport: (
     }
 
     val share = record.share
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(24.dp)
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .background(Palette.Bg0.copy(alpha = 0.72f))
             .pressable(onClick = onClose)
             .systemBarsPadding()
-            .padding(20.dp),
+            .padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        val wide = maxWidth >= 1000.dp
-        val pad = if (wide) 40.dp else 24.dp
+        // Compact metrics so dual cards + actions fit on ~1080dp-tall boards without cropping.
+        val wide = maxWidth >= 960.dp
+        val qr = when {
+            maxHeight < 720.dp -> 140.dp
+            maxHeight < 900.dp -> 168.dp
+            else -> 184.dp
+        }
+        val pad = 18.dp
+        val btnH = 56.dp
         Column(
             Modifier
-                .widthIn(max = 1400.dp)
-                .fillMaxWidth()
-                .heightIn(max = maxHeight)
+                .widthIn(max = 1080.dp)
+                .fillMaxWidth(if (wide) 0.86f else 1f)
                 .clip(shape)
                 .background(Palette.Bg2)
                 .border(1.dp, Palette.Stroke, shape)
@@ -144,56 +148,83 @@ fun PostMeetingSheet(record: MeetingRecord, onShareLink: () -> Unit, onExport: (
                 .padding(pad),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.CheckCircle, null, tint = Palette.Success, modifier = Modifier.size(56.dp))
-                Spacer(Modifier.width(16.dp))
+                Icon(Icons.Outlined.CheckCircle, null, tint = Palette.Success, modifier = Modifier.size(36.dp))
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.post_title), style = Type.TitleL)
-                    Text(stringResource(R.string.post_hint), style = Type.Caption)
+                    Text(stringResource(R.string.post_title), style = Type.TitleM)
+                    Text(
+                        stringResource(R.string.post_hint),
+                        style = Type.Caption,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                IconCircleButton(Icons.Outlined.Close, stringResource(R.string.action_close), onClose, size = 64.dp)
+                IconCircleButton(Icons.Outlined.Close, stringResource(R.string.action_close), onClose, size = 48.dp)
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(14.dp))
             val saveCard: @Composable (Modifier) -> Unit = { m ->
                 ChoiceCard(m, Icons.Outlined.SaveAlt, stringResource(R.string.post_save_title), stringResource(R.string.post_save_hint)) {
-                    Spacer(Modifier.height(20.dp))
-                    Row(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(20.dp)).background(Palette.Bg0.copy(alpha = 0.6f)).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.FolderOpen, null, tint = Palette.Brand400, modifier = Modifier.size(32.dp))
-                        Spacer(Modifier.width(14.dp))
-                        Text(stringResource(R.string.post_save_to, destination.label), style = Type.Label, maxLines = 1)
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Palette.Bg0.copy(alpha = 0.6f))
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Outlined.FolderOpen, null, tint = Palette.Brand400, modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(stringResource(R.string.post_save_to, destination.label), style = Type.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(12.dp))
                     PrimaryButton(
                         stringResource(if (saving) R.string.post_saving else R.string.post_save_action),
                         { if (!saving) save(destination) },
                         Modifier.fillMaxWidth(),
                         icon = Icons.Outlined.SaveAlt,
                         enabled = !saving,
-                        height = 88.dp,
+                        height = btnH,
                     )
-                    Spacer(Modifier.height(14.dp))
-                    SecondaryButton(stringResource(R.string.post_choose_folder), { if (!saving) picker.launch(null) }, Modifier.fillMaxWidth(), icon = Icons.Outlined.FolderOpen, enabled = !saving, height = 80.dp)
+                    Spacer(Modifier.height(8.dp))
+                    SecondaryButton(
+                        stringResource(R.string.post_choose_folder),
+                        { if (!saving) picker.launch(null) },
+                        Modifier.fillMaxWidth(),
+                        icon = Icons.Outlined.FolderOpen,
+                        enabled = !saving,
+                        height = btnH,
+                    )
                     result?.let { r ->
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(10.dp))
                         Text(
                             if (r.ok) stringResource(R.string.post_saved, r.saved.size, r.where)
                             else stringResource(R.string.post_save_failed, r.failed.joinToString()),
-                            style = Type.Label,
+                            style = Type.Caption,
                             color = if (r.ok) Palette.Success else Palette.Warning,
                         )
-                        if (r.ok) Text(r.saved.joinToString("  ·  "), style = Type.Caption)
+                        if (r.ok) Text(r.saved.joinToString("  ·  "), style = Type.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
             val qrCard: @Composable (Modifier) -> Unit = { m ->
                 ChoiceCard(m, Icons.Outlined.QrCode2, stringResource(R.string.post_qr_title), stringResource(R.string.post_qr_hint)) {
-                    Spacer(Modifier.height(20.dp))
-                    Box(Modifier.align(Alignment.CenterHorizontally).size(280.dp).clip(RoundedCornerShape(24.dp)).background(Palette.Text1).padding(14.dp)) {
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .size(qr)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Palette.Text1)
+                            .padding(10.dp),
+                    ) {
                         QrImage(share?.url ?: "aihuiji://summary/${record.id}", Modifier.fillMaxSize())
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         stringResource(R.string.meeting_code) + "  " + record.code,
-                        style = Type.Label.copy(letterSpacing = 4.sp),
+                        style = Type.Label.copy(letterSpacing = 3.sp),
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     )
                     share?.expiresAtEpochMs?.let {
@@ -207,23 +238,24 @@ fun PostMeetingSheet(record: MeetingRecord, onShareLink: () -> Unit, onExport: (
                 }
             }
             if (wide) {
-                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                    saveCard(Modifier.weight(1f).fillMaxHeight())
-                    qrCard(Modifier.weight(1f).fillMaxHeight())
+                // Top-aligned cards (no IntrinsicSize) so neither panel forces the other to clip.
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+                    qrCard(Modifier.weight(1f))
+                    saveCard(Modifier.weight(1f))
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    saveCard(Modifier.fillMaxWidth())
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     qrCard(Modifier.fillMaxWidth())
+                    saveCard(Modifier.fillMaxWidth())
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.post_more), style = Type.Caption)
-            Spacer(Modifier.height(10.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SecondaryButton(stringResource(R.string.action_distribute), onShareLink, height = 72.dp)
-                SecondaryButton(stringResource(R.string.action_export), onExport, height = 72.dp)
-                SecondaryButton(stringResource(R.string.post_later), onClose, height = 72.dp)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton(stringResource(R.string.action_distribute), onShareLink, height = btnH)
+                SecondaryButton(stringResource(R.string.action_export), onExport, height = btnH)
+                SecondaryButton(stringResource(R.string.post_later), onClose, height = btnH)
             }
         }
     }
@@ -237,14 +269,20 @@ private fun ChoiceCard(
     hint: String,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(28.dp)
-    Column(modifier.clip(shape).background(Palette.Bg0.copy(alpha = 0.55f)).border(1.dp, Palette.Stroke, shape).padding(32.dp)) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(Palette.Bg0.copy(alpha = 0.55f))
+            .border(1.dp, Palette.Stroke, shape)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = Palette.Brand400, modifier = Modifier.size(48.dp))
-            Spacer(Modifier.width(16.dp))
-            Column {
+            Icon(icon, null, tint = Palette.Brand400, modifier = Modifier.size(32.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
                 Text(title, style = Type.TitleM)
-                Text(hint, style = Type.Caption)
+                Text(hint, style = Type.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         content()

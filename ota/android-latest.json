@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261205.002",
-  "versionCode": 61205002,
-  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-cloud-cleanup.apk",
-  "sha256": "6baa4b3581a6499771c114047454ed7bbd4ace5ffaac0a779c4dc2e1c1380131",
-  "notes": "AI 会记：设置去重云标签/演示/回退；私有云三模型字段；授权页返回；v20261205.002。",
+  "versionName": "v20261205.003",
+  "versionCode": 61205003,
+  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-takeaway-scale.apk",
+  "sha256": "a07b065849be535639e238bb3df1e2ad6a40c8b35eeca72a7b3cf883c38814c4",
+  "notes": "AI 会记：会后扫码带走/保存页整体缩小，大屏完整可见；v20261205.003。",
   "minSdk": 28
 }
