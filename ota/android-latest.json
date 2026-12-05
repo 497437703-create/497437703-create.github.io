@@ -1,0 +1,8 @@
+{
+  "versionName": "v20261205.006",
+  "versionCode": 61205006,
+  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-release-minsdk28-live-tencent-caption.apk",
+  "sha256": "a633e2cd9d0440041e805c68eefe91ab97abf6c85a758bc95b87c100ad471783",
+  "notes": "AI 会记：关闭 DemoProviders 默认路径；真实麦→腾讯 HY ASR/翻译/纪要流式字幕。v20261205.006。",
+  "minSdk": 28
+}
