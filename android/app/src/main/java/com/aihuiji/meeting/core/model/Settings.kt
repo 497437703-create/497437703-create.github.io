@@ -46,6 +46,8 @@ enum class SecretSlot(val suffix: String) {
     /** Tencent Cloud SecretId / SecretKey that sign real-time ASR requests. */
     SECRET_ID(".secretId"),
     SECRET_KEY(".secretKey"),
+    /** Device refresh token from admin redeem (not sent to model providers). */
+    REFRESH(".refresh"),
     ;
 
     fun key(profileId: String) = profileId + suffix
@@ -226,6 +228,16 @@ data class AppSettings(
     val onboardingDone: Boolean = false,
     val profiles: List<ServerProfile> = ProfileTemplates.defaults,
     val activeProfileId: String = ProfileTemplates.PUBLIC.id,
+    /**
+     * Admin / redeem origin from last QR (or IT Advanced). Never a hardcoded tunnel host in APK.
+     * Redeem: `POST {adminBaseUrl}/v1/device/redeem`.
+     */
+    val adminBaseUrl: String = "",
+    /** True after a successful QR / Key redeem (or IT mark); empty vault + false → show 扫码接入. */
+    val provisioned: Boolean = false,
+    /** Audit: `qr` | `access_key` | `manual_override`. */
+    val provisionSource: String = "",
+    val profileEtag: String = "",
     /**
      * Allow falling back from unreachable 私有云 to a configured 公有云 profile.
      * Off by default — data leaving the enterprise network needs admin consent.

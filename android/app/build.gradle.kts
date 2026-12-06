@@ -34,8 +34,8 @@ android {
         // versionCode = (year-2020)*10_000_000 + month*100_000 + day*1_000 + serial
         val verYear = 2026
         val verMonth = 12
-        val verDay = 5
-        val verSerial = 6
+        val verDay = 6
+        val verSerial = 1
         versionCode = (verYear - 2020) * 10_000_000 + verMonth * 100_000 + verDay * 1_000 + verSerial
         versionName = "v%04d%02d%02d.%03d".format(verYear, verMonth, verDay, verSerial)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -95,6 +95,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
     implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
