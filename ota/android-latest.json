@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261206.004",
-  "versionCode": 61206004,
+  "versionName": "v20261206.005",
+  "versionCode": 61206005,
   "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-qr-cloud-provision.apk",
-  "sha256": "d0a9c51915382ebabc225d69ffb29b5c57a6fd37d02aa5c351163c5fdfb9adef",
-  "notes": "AI 会记：默认预填管理端地址，出示码页不再手填；手机扫大屏 QR。v20261206.004。",
+  "sha256": "a2a189f2403148bbb7604309417ccc517a6385cdc71189c9e41ffcb563f19a9b",
+  "notes": "AI 会记：默认管理端隧道轮换 affiliate-consultants-viking-exists；出示码页仍无手填。v20261206.005。",
   "minSdk": 28
 }

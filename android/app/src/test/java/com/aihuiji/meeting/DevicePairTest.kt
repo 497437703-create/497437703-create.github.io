@@ -19,11 +19,12 @@ class DevicePairTest {
     }
 
     @Test
-    fun defaultPairAdminBase_isNonEmptyHttpsOrigin() {
+    fun defaultPairAdminBase_isLiveTunnelOrigin() {
         // BuildConfig embeds M1 default so show-QR never asks end users to type 管理端地址.
         val raw = BuildConfig.DEFAULT_PAIR_ADMIN_BASE_URL
-        assertTrue(raw.isNotBlank())
-        val base = DeviceRedeemClient.normalizeBase(raw)
-        assertTrue(base != null && base!!.startsWith("https://"))
+        assertEquals(
+            "https://affiliate-consultants-viking-exists.trycloudflare.com",
+            DeviceRedeemClient.normalizeBase(raw),
+        )
     }
 }

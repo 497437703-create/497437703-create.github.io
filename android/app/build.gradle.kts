@@ -35,7 +35,7 @@ android {
         val verYear = 2026
         val verMonth = 12
         val verDay = 6
-        val verSerial = 4
+        val verSerial = 5
         versionCode = (verYear - 2020) * 10_000_000 + verMonth * 100_000 + verDay * 1_000 + verSerial
         versionName = "v%04d%02d%02d.%03d".format(verYear, verMonth, verDay, verSerial)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -46,9 +46,9 @@ android {
             "\"https://497437703-create.github.io/ota/android-latest.json\"",
         )
         // M1 default pairing admin base (not a secret). Override via local.properties pair.admin.baseUrl or Advanced.
-        // Last-known Cloudflare temp-admin URL (tunnel may rotate; IT can override in 高级).
+        // Live Cloudflare temp-admin (2026-12-06 rotate); IT can override in 高级.
         val defaultPairAdmin = hyProp("pair.admin.baseUrl").ifBlank {
-            "https://ent-acceptable-tee-notifications.trycloudflare.com"
+            "https://affiliate-consultants-viking-exists.trycloudflare.com"
         }
         buildConfigField("String", "DEFAULT_PAIR_ADMIN_BASE_URL", "\"${escapeBuildConfig(defaultPairAdmin)}\"")
         // Optional local seed for 公有云腾讯 HY (empty in CI / Release unless local.properties or env set).
