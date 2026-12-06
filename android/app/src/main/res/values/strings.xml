@@ -391,6 +391,10 @@
     <string name="provision_camera_denied">未授予相机权限</string>
     <string name="provision_camera_paused">相机已暂停</string>
     <string name="provision_grant_camera">授予相机权限</string>
+    <string name="provision_retry_camera">重试打开相机</string>
+    <string name="provision_camera_none">未检测到可用相机（含 USB / 外置）</string>
+    <string name="provision_camera_bind_fail">无法打开相机预览：%1$s</string>
+    <string name="provision_admin_qr_note">接入二维码由管理平台生成；本机只负责扫描兑换。</string>
     <string name="provision_qr_invalid">无法识别二维码内容</string>
     <string name="provision_need_admin_base">请先扫码，或在高级中填写管理端地址</string>
     <string name="provision_redeeming">正在兑换接入…</string>

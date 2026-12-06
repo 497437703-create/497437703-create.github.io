@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261206.001",
-  "versionCode": 61206001,
+  "versionName": "v20261206.002",
+  "versionCode": 61206002,
   "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-qr-cloud-provision.apk",
-  "sha256": "3b9c2e5e5e8bf8dabc1a6735a6f6dbd99d0a01e85f17060368522a9848b26134",
-  "notes": "AI 会记：扫码接入（QR）→ redeem → TokenVault + Server Profile；公有云/私有云；高级 IT 手填；无硬编码密钥。v20261206.001。",
+  "sha256": "300124aad546b8900d1d61bc06dd6a4df895be396f7ea38552bf2bcbbb6654b4",
+  "notes": "AI 会记：修复扫码预览黑屏（CameraX COMPATIBLE + 后置/前置/外置相机选择 + 权限后再绑定 + 失败提示）。v20261206.002。",
   "minSdk": 28
 }
