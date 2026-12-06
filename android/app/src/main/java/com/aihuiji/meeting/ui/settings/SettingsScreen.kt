@@ -387,7 +387,13 @@ private fun AdvancedItSection(profileId: String, onProvision: () -> Unit) {
     val profile = s.profiles.firstOrNull { it.id == profileId } ?: s.activeProfile
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
-    var adminBase by remember(s.adminBaseUrl) { mutableStateOf(s.adminBaseUrl) }
+    var adminBase by remember(s.adminBaseUrl) {
+        mutableStateOf(
+            s.adminBaseUrl.ifBlank {
+                com.aihuiji.meeting.data.PairAdminBaseSeeder.resolve(container.settings)
+            },
+        )
+    }
     var accessKey by remember { mutableStateOf("") }
     var redeemMsg by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }

@@ -379,7 +379,7 @@
     <string name="settings_advanced">高级</string>
     <string name="settings_advanced_hide">收起高级</string>
     <string name="field_admin_base">管理端地址</string>
-    <string name="field_admin_base_hint">https://管理端（配对用，勿写死隧道）</string>
+    <string name="field_admin_base_hint">https://（仅 IT；默认已预填）</string>
     <string name="field_access_key_hint">接入 Key（仅 IT）</string>
     <string name="provision_title">请用手机扫码</string>
     <string name="provision_sub">管理员手机扫描此码，确认后自动配置公有云或私有云</string>
@@ -404,7 +404,8 @@
     <string name="provision_camera_none">未检测到可用相机（含 USB / 外置）</string>
     <string name="provision_camera_bind_fail">无法打开相机预览：%1$s</string>
     <string name="provision_qr_invalid">无法识别二维码内容</string>
-    <string name="provision_need_admin_base">请填写管理端地址后再生成二维码</string>
+    <string name="provision_need_admin_base">管理端地址未配置（请 IT 在高级中填写）</string>
+    <string name="provision_admin_unavailable">暂时无法连接管理端，请稍后点「刷新二维码」或联系 IT</string>
     <string name="provision_redeeming">正在兑换接入…</string>
     <string name="provision_ok_connected">%1$s已连接</string>
     <string name="provision_ok_health_fail">%1$s已写入，连接检测失败：%2$s</string>

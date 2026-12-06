@@ -117,23 +117,26 @@ private fun ShowPairQrPane(onBack: () -> Unit, onDone: () -> Unit, onItCamera: (
     val container = ctx.container
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var adminDraft by remember(settings.adminBaseUrl) { mutableStateOf(settings.adminBaseUrl) }
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var pairUrl by remember { mutableStateOf<String?>(null) }
     var sessionId by remember { mutableStateOf<String?>(null) }
     var pollEveryMs by remember { mutableStateOf(2_000L) }
-    var boundAdmin by remember { mutableStateOf(settings.adminBaseUrl) }
+    var pollAdmin by remember {
+        mutableStateOf(com.aihuiji.meeting.data.PairAdminBaseSeeder.resolve(container.settings))
+    }
     var sessionEpoch by remember { mutableIntStateOf(0) }
 
     fun startSession() {
         if (busy) return
-        val base = adminDraft.trim().ifBlank { settings.adminBaseUrl.trim() }
+        // Prefs (Advanced override) → BuildConfig default. Never ask end users to type 管理端地址.
+        com.aihuiji.meeting.data.PairAdminBaseSeeder.apply(container.settings)
+        val base = com.aihuiji.meeting.data.PairAdminBaseSeeder.resolve(container.settings)
         if (base.isBlank()) {
-            status = ctx.getString(R.string.provision_need_admin_base)
+            status = ctx.getString(R.string.provision_admin_unavailable)
             return
         }
-        container.settings.update { it.copy(adminBaseUrl = DeviceRedeemClient.normalizeBase(base) ?: base.trim()) }
+        container.settings.update { it.copy(adminBaseUrl = base) }
         busy = true
         status = ctx.getString(R.string.provision_creating_session)
         pairUrl = null
@@ -145,9 +148,8 @@ private fun ShowPairQrPane(onBack: () -> Unit, onDone: () -> Unit, onItCamera: (
                     busy = false
                 }
                 is PairSessionResult.Ok -> {
-                    boundAdmin = result.adminBaseUrl
+                    pollAdmin = result.adminBaseUrl
                     container.settings.update { it.copy(adminBaseUrl = result.adminBaseUrl) }
-                    adminDraft = result.adminBaseUrl
                     pairUrl = result.pairUrl
                     sessionId = result.sessionId
                     pollEveryMs = result.pollIntervalMs
@@ -159,13 +161,11 @@ private fun ShowPairQrPane(onBack: () -> Unit, onDone: () -> Unit, onItCamera: (
         }
     }
 
-    LaunchedEffect(Unit) {
-        if (settings.adminBaseUrl.isNotBlank()) startSession()
-    }
+    LaunchedEffect(Unit) { startSession() }
 
     LaunchedEffect(sessionId, sessionEpoch) {
         val sid = sessionId ?: return@LaunchedEffect
-        val admin = boundAdmin
+        val admin = pollAdmin
         while (isActive) {
             delay(pollEveryMs)
             when (val poll = container.pairClient.poll(admin, sid, container.deviceId())) {
@@ -256,7 +256,7 @@ private fun ShowPairQrPane(onBack: () -> Unit, onDone: () -> Unit, onItCamera: (
                     }
                 } else {
                     Text(
-                        status ?: stringResource(R.string.provision_need_admin_base),
+                        status ?: stringResource(R.string.provision_creating_session),
                         style = Type.Body,
                         color = Palette.Warning,
                         modifier = Modifier.padding(32.dp),
@@ -271,25 +271,12 @@ private fun ShowPairQrPane(onBack: () -> Unit, onDone: () -> Unit, onItCamera: (
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(stringResource(R.string.provision_hint), style = Type.Body, color = Palette.Text2)
-                RedeemPasteField(
-                    value = adminDraft,
-                    onChange = { adminDraft = it },
-                    hint = stringResource(R.string.field_admin_base_hint),
-                )
+                // 管理端地址 is seeded from BuildConfig default; end users never type it here (Advanced/IT only).
                 status?.let {
                     Text(
                         it,
                         style = Type.Caption,
                         color = if (it.contains("已连接") || it.startsWith("已")) Palette.Success else Palette.Warning,
-                    )
-                }
-                if (boundAdmin.isNotBlank()) {
-                    Text(
-                        stringResource(R.string.provision_admin_bound, boundAdmin),
-                        style = Type.Caption,
-                        color = Palette.Text2,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.weight(1f))

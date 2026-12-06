@@ -229,8 +229,8 @@ data class AppSettings(
     val profiles: List<ServerProfile> = ProfileTemplates.defaults,
     val activeProfileId: String = ProfileTemplates.PUBLIC.id,
     /**
-     * Admin origin for pair session / poll (or IT Advanced). Never a hardcoded tunnel host in APK.
-     * Pair: `POST {adminBaseUrl}/v1/device/pair/session` + poll; redeem kept for IT.
+     * Admin origin for pair session / poll. Seeded from BuildConfig.DEFAULT_PAIR_ADMIN_BASE_URL when empty;
+     * IT may override in Advanced. Not a secret. Pair: `POST {adminBaseUrl}/v1/device/pair/session` + poll.
      */
     val adminBaseUrl: String = "",
     /** True after a successful phone-pair / QR / Key (or IT mark); empty vault + false → show 手机扫码接入. */

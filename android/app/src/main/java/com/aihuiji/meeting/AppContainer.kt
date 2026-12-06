@@ -6,6 +6,7 @@ import com.aihuiji.meeting.core.provider.ProviderFactory
 import com.aihuiji.meeting.data.DevicePairClient
 import com.aihuiji.meeting.data.DeviceRedeemClient
 import com.aihuiji.meeting.data.MeetingRepository
+import com.aihuiji.meeting.data.PairAdminBaseSeeder
 import com.aihuiji.meeting.data.ProfileImporter
 import com.aihuiji.meeting.data.SettingsStore
 import com.aihuiji.meeting.data.TencentHyCredentialSeeder
@@ -66,6 +67,8 @@ class AiHuijiApp : Application() {
         container = AppContainer(this)
         // Optional BuildConfig seed → TokenVault (values never logged).
         TencentHyCredentialSeeder.apply(container.settings, container.tokens)
+        // Default pairing admin HTTPS origin when prefs empty (not a secret; IT may override in 高级).
+        PairAdminBaseSeeder.apply(container.settings)
         MeetingForegroundService.ensureChannel(this)
         container.appScope.launch {
             container.repository.load()

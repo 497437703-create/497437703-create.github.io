@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261206.003",
-  "versionCode": 61206003,
+  "versionName": "v20261206.004",
+  "versionCode": 61206004,
   "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-qr-cloud-provision.apk",
-  "sha256": "a38b91c769ca17f033b006bb744a5aab0c1c4cd20119b3d21b37e395edcc5cbe",
-  "notes": "AI 会记：手机扫大屏二维码配对（设备出码 + poll）；相机扫码降为 IT。v20261206.003。",
+  "sha256": "d0a9c51915382ebabc225d69ffb29b5c57a6fd37d02aa5c351163c5fdfb9adef",
+  "notes": "AI 会记：默认预填管理端地址，出示码页不再手填；手机扫大屏 QR。v20261206.004。",
   "minSdk": 28
 }

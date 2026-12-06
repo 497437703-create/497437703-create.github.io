@@ -17,4 +17,13 @@ class DevicePairTest {
         assertEquals("phone_pair", ProvisionSource.PHONE_PAIR.name.lowercase())
         assertTrue(ProvisionSource.QR.name.lowercase() == "qr")
     }
+
+    @Test
+    fun defaultPairAdminBase_isNonEmptyHttpsOrigin() {
+        // BuildConfig embeds M1 default so show-QR never asks end users to type 管理端地址.
+        val raw = BuildConfig.DEFAULT_PAIR_ADMIN_BASE_URL
+        assertTrue(raw.isNotBlank())
+        val base = DeviceRedeemClient.normalizeBase(raw)
+        assertTrue(base != null && base!!.startsWith("https://"))
+    }
 }
