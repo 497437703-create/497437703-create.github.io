@@ -3,6 +3,7 @@ package com.aihuiji.meeting
 import android.app.Application
 import android.content.Context
 import com.aihuiji.meeting.core.provider.ProviderFactory
+import com.aihuiji.meeting.data.DevicePairClient
 import com.aihuiji.meeting.data.DeviceRedeemClient
 import com.aihuiji.meeting.data.MeetingRepository
 import com.aihuiji.meeting.data.ProfileImporter
@@ -30,6 +31,7 @@ class AppContainer(context: Context) {
     val repository = MeetingRepository(File(context.filesDir, "meetings"))
     val providers = ProviderFactory(File(context.cacheDir, "spool").apply { mkdirs() }) { id, slot -> tokens.get(slot.key(id)) }
     val redeemClient = DeviceRedeemClient()
+    val pairClient = DevicePairClient()
     val profileImporter = ProfileImporter(settings, tokens)
     val deviceChecker = DeviceChecker(context)
     val meetingController = MeetingController(context, settings, repository, providers)

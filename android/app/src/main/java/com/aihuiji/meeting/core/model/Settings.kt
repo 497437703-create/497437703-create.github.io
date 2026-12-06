@@ -229,13 +229,13 @@ data class AppSettings(
     val profiles: List<ServerProfile> = ProfileTemplates.defaults,
     val activeProfileId: String = ProfileTemplates.PUBLIC.id,
     /**
-     * Admin / redeem origin from last QR (or IT Advanced). Never a hardcoded tunnel host in APK.
-     * Redeem: `POST {adminBaseUrl}/v1/device/redeem`.
+     * Admin origin for pair session / poll (or IT Advanced). Never a hardcoded tunnel host in APK.
+     * Pair: `POST {adminBaseUrl}/v1/device/pair/session` + poll; redeem kept for IT.
      */
     val adminBaseUrl: String = "",
-    /** True after a successful QR / Key redeem (or IT mark); empty vault + false → show 扫码接入. */
+    /** True after a successful phone-pair / QR / Key (or IT mark); empty vault + false → show 手机扫码接入. */
     val provisioned: Boolean = false,
-    /** Audit: `qr` | `access_key` | `manual_override`. */
+    /** Audit: `phone_pair` | `qr` | `access_key` | `manual_override`. */
     val provisionSource: String = "",
     val profileEtag: String = "",
     /**

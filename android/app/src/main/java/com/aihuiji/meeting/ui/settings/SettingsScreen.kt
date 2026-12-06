@@ -279,7 +279,7 @@ private fun CloudKindTabs(selected: ProfileKind, onSelect: (ProfileKind) -> Unit
     }
 }
 
-/** 公有云 tab: status + 扫码接入 + 测试连接 (no cloud-vendor key wall on main path). */
+/** 公有云 tab: status + 手机扫码接入 + 测试连接 (no cloud-vendor key wall on main path). */
 @Composable
 private fun PublicCloudSimpleEditor(profile: ServerProfile, onProvision: () -> Unit) {
     val ctx = LocalContext.current
@@ -325,7 +325,7 @@ private fun PublicCloudSimpleEditor(profile: ServerProfile, onProvision: () -> U
     }
 }
 
-/** 私有云 tab: status + address summary + 扫码; detailed edits under 高级. */
+/** 私有云 tab: status + address summary + 手机扫码; detailed edits under 高级. */
 @Composable
 private fun PrivateCloudEditor(profile: ServerProfile, onProvision: () -> Unit) {
     val ctx = LocalContext.current

@@ -203,7 +203,7 @@ private fun IdleToolbar(
                     Text(stringResource(R.string.app_name), style = Type.Label.copy(fontSize = 28.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
                     Spacer(Modifier.width(16.dp))
                 }
-                // 公有云 / 私有云 only; green when vault-ready, amber when needs 扫码接入.
+                // 公有云 / 私有云 only; green when vault-ready, amber when needs 手机扫码接入.
                 val tokens = LocalContext.current.container.tokens
                 val profile = settings.activeProfile
                 val ready = remember(profile, settings.provisioned) {
@@ -267,7 +267,7 @@ private fun IdleBody(
         val heroWidth = minOf(heroHeight * 2.6f, maxWidth)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (!ready && generation == null) {
-                // End-user primary path: QR only (no short Key on this surface).
+                // End-user primary path: phone scans device QR (no short Key; no APK camera CTA).
                 HeroStartButton(stringResource(R.string.provision_scan_cta), onProvision, heroWidth, heroHeight, ready = false)
             } else {
                 HeroStartButton(stringResource(R.string.start_meeting), onStart, heroWidth, heroHeight, ready)

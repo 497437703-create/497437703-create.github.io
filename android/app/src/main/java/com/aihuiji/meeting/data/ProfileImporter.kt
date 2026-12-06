@@ -187,6 +187,9 @@ class ProfileImporter(
 }
 
 enum class ProvisionSource {
+    /** Phone scanned device QR; admin confirmed; device polled. */
+    PHONE_PAIR,
+    /** IT camera scanned admin redeem QR (demoted). */
     QR,
     ACCESS_KEY,
     MANUAL_OVERRIDE,

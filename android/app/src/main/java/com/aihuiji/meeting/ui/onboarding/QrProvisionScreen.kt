@@ -33,7 +33,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,8 +63,11 @@ import com.aihuiji.meeting.R
 import com.aihuiji.meeting.container
 import com.aihuiji.meeting.core.provider.HealthResult
 import com.aihuiji.meeting.data.DeviceRedeemClient
+import com.aihuiji.meeting.data.PairPollResult
+import com.aihuiji.meeting.data.PairSessionResult
 import com.aihuiji.meeting.data.ProvisionSource
 import com.aihuiji.meeting.data.RedeemResult
+import com.aihuiji.meeting.share.QrImage
 import com.aihuiji.meeting.ui.components.IconCircleButton
 import com.aihuiji.meeting.ui.components.PrimaryButton
 import com.aihuiji.meeting.ui.components.SecondaryButton
@@ -79,25 +82,245 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * End-user onboarding: **扫码接入** → redeem → TokenVault + Server Profile → health.
- * Short access Key is not offered here (IT Advanced only).
- * Admin QR is generated on the admin page; this screen only scans.
+ * End-user onboarding: **APK shows QR** → phone scans → admin confirms → device polls → TokenVault.
+ * Camera scan of admin QR is IT-only fallback (demoted). Short Key is Advanced-only.
  */
 @Composable
 fun QrProvisionScreen(onBack: () -> Unit, onDone: () -> Unit) {
+    var mode by remember { mutableStateOf(ProvisionUiMode.ShowQr) }
+    when (mode) {
+        ProvisionUiMode.ShowQr -> ShowPairQrPane(
+            onBack = onBack,
+            onDone = onDone,
+            onItCamera = { mode = ProvisionUiMode.ItCamera },
+        )
+        ProvisionUiMode.ItCamera -> ItCameraRedeemPane(
+            onBack = { mode = ProvisionUiMode.ShowQr },
+            onDone = onDone,
+        )
+    }
+}
+
+private enum class ProvisionUiMode { ShowQr, ItCamera }
+
+@Composable
+private fun ShowPairQrPane(onBack: () -> Unit, onDone: () -> Unit, onItCamera: () -> Unit) {
+    val ctx = LocalContext.current
+    val container = ctx.container
+    val settings by container.settings.settings.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var adminDraft by remember(settings.adminBaseUrl) { mutableStateOf(settings.adminBaseUrl) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var pairUrl by remember { mutableStateOf<String?>(null) }
+    var sessionId by remember { mutableStateOf<String?>(null) }
+    var pollEveryMs by remember { mutableStateOf(2_000L) }
+    var boundAdmin by remember { mutableStateOf(settings.adminBaseUrl) }
+    var sessionEpoch by remember { mutableIntStateOf(0) }
+
+    fun startSession() {
+        if (busy) return
+        val base = adminDraft.trim().ifBlank { settings.adminBaseUrl.trim() }
+        if (base.isBlank()) {
+            status = ctx.getString(R.string.provision_need_admin_base)
+            return
+        }
+        container.settings.update { it.copy(adminBaseUrl = DeviceRedeemClient.normalizeBase(base) ?: base.trim()) }
+        busy = true
+        status = ctx.getString(R.string.provision_creating_session)
+        pairUrl = null
+        sessionId = null
+        scope.launch {
+            when (val result = container.pairClient.createSession(base, container.deviceId())) {
+                is PairSessionResult.Failed -> {
+                    status = result.message
+                    busy = false
+                }
+                is PairSessionResult.Ok -> {
+                    boundAdmin = result.adminBaseUrl
+                    container.settings.update { it.copy(adminBaseUrl = result.adminBaseUrl) }
+                    adminDraft = result.adminBaseUrl
+                    pairUrl = result.pairUrl
+                    sessionId = result.sessionId
+                    pollEveryMs = result.pollIntervalMs
+                    status = ctx.getString(R.string.provision_waiting_phone)
+                    busy = false
+                    sessionEpoch++
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (settings.adminBaseUrl.isNotBlank()) startSession()
+    }
+
+    LaunchedEffect(sessionId, sessionEpoch) {
+        val sid = sessionId ?: return@LaunchedEffect
+        val admin = boundAdmin
+        while (isActive) {
+            delay(pollEveryMs)
+            when (val poll = container.pairClient.poll(admin, sid, container.deviceId())) {
+                is PairPollResult.Waiting -> {
+                    status = ctx.getString(R.string.provision_waiting_phone)
+                }
+                is PairPollResult.Failed -> {
+                    status = poll.message
+                    if (poll.code == "expired" || poll.code == "revoked") {
+                        pairUrl = null
+                        sessionId = null
+                    }
+                    break
+                }
+                is PairPollResult.Ready -> {
+                    busy = true
+                    status = ctx.getString(R.string.provision_applying)
+                    val outcome = container.profileImporter.apply(
+                        poll.response,
+                        poll.adminBaseUrl,
+                        ProvisionSource.PHONE_PAIR,
+                    )
+                    val profile = container.settings.value.profiles.first { it.id == outcome.profileId }
+                    val health = container.providers.open(profile).health()
+                    status = when (health) {
+                        is HealthResult.Ok -> ctx.getString(
+                            R.string.provision_ok_connected,
+                            profile.resolvedDisplayName(),
+                        )
+                        is HealthResult.Unavailable -> ctx.getString(
+                            R.string.provision_ok_health_fail,
+                            profile.resolvedDisplayName(),
+                            health.error?.let { ProviderErrorText.describe(ctx, it) } ?: health.reason,
+                        )
+                        HealthResult.NotConfigured -> ctx.getString(
+                            R.string.provision_ok_vault_empty,
+                            profile.resolvedDisplayName(),
+                        )
+                    }
+                    busy = false
+                    if (health is HealthResult.Ok || outcome.ready || container.settings.value.provisioned) {
+                        onDone()
+                    }
+                    break
+                }
+            }
+        }
+    }
+
+    SubpageHost(contentPadding = 24.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconCircleButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack, size = 72.dp)
+            Spacer(Modifier.width(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.provision_title), style = Type.TitleL)
+                Text(stringResource(R.string.provision_sub), style = Type.Caption, color = Palette.Text2)
+            }
+            Icon(Icons.Outlined.QrCode2, null, tint = Palette.Brand400, modifier = Modifier.size(40.dp))
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Box(
+                Modifier
+                    .weight(1.15f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Palette.Bg1)
+                    .border(1.dp, Palette.Stroke, RoundedCornerShape(28.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                val url = pairUrl
+                if (url != null) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                        QrImage(
+                            content = url,
+                            modifier = Modifier
+                                .size(280.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Palette.Text1)
+                                .padding(12.dp),
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            stringResource(R.string.provision_show_qr_hint),
+                            style = Type.Caption,
+                            color = Palette.Text2,
+                        )
+                    }
+                } else {
+                    Text(
+                        status ?: stringResource(R.string.provision_need_admin_base),
+                        style = Type.Body,
+                        color = Palette.Warning,
+                        modifier = Modifier.padding(32.dp),
+                    )
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(stringResource(R.string.provision_hint), style = Type.Body, color = Palette.Text2)
+                RedeemPasteField(
+                    value = adminDraft,
+                    onChange = { adminDraft = it },
+                    hint = stringResource(R.string.field_admin_base_hint),
+                )
+                status?.let {
+                    Text(
+                        it,
+                        style = Type.Caption,
+                        color = if (it.contains("已连接") || it.startsWith("已")) Palette.Success else Palette.Warning,
+                    )
+                }
+                if (boundAdmin.isNotBlank()) {
+                    Text(
+                        stringResource(R.string.provision_admin_bound, boundAdmin),
+                        style = Type.Caption,
+                        color = Palette.Text2,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                PrimaryButton(
+                    stringResource(R.string.provision_refresh_qr),
+                    { startSession() },
+                    height = 64.dp,
+                    enabled = !busy,
+                )
+                SecondaryButton(stringResource(R.string.action_back), onBack, height = 64.dp, enabled = !busy)
+                SecondaryButton(
+                    stringResource(R.string.provision_it_camera),
+                    onItCamera,
+                    height = 56.dp,
+                    enabled = !busy,
+                )
+            }
+        }
+    }
+}
+
+/** IT-only: APK camera scans an admin redeem QR (demoted; not the main CTA). */
+@Composable
+private fun ItCameraRedeemPane(onBack: () -> Unit, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val container = ctx.container
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var cameraOn by remember { mutableStateOf(false) } // only after CAMERA granted
+    var cameraOn by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
     var cameraRetry by remember { mutableIntStateOf(0) }
     var hasCamPermission by remember {
@@ -131,7 +354,7 @@ fun QrProvisionScreen(onBack: () -> Unit, onDone: () -> Unit) {
         }
     }
 
-    fun runRedeem(raw: String, source: ProvisionSource) {
+    fun runRedeem(raw: String) {
         if (busy) return
         val parsed = DeviceRedeemClient.parseQrPayload(raw)
         if (parsed == null) {
@@ -154,14 +377,11 @@ fun QrProvisionScreen(onBack: () -> Unit, onDone: () -> Unit) {
                     ensureCamera()
                 }
                 is RedeemResult.Ok -> {
-                    val outcome = container.profileImporter.apply(result.response, result.adminBaseUrl, source)
+                    val outcome = container.profileImporter.apply(result.response, result.adminBaseUrl, ProvisionSource.QR)
                     val profile = container.settings.value.profiles.first { it.id == outcome.profileId }
                     val health = container.providers.open(profile).health()
                     status = when (health) {
-                        is HealthResult.Ok -> ctx.getString(
-                            R.string.provision_ok_connected,
-                            profile.resolvedDisplayName(),
-                        )
+                        is HealthResult.Ok -> ctx.getString(R.string.provision_ok_connected, profile.resolvedDisplayName())
                         is HealthResult.Unavailable -> ctx.getString(
                             R.string.provision_ok_health_fail,
                             profile.resolvedDisplayName(),
@@ -183,7 +403,6 @@ fun QrProvisionScreen(onBack: () -> Unit, onDone: () -> Unit) {
         }
     }
 
-    // Request CAMERA before opening preview — never bind CameraX without permission.
     LaunchedEffect(Unit) { ensureCamera() }
 
     SubpageHost(contentPadding = 24.dp) {
@@ -191,116 +410,65 @@ fun QrProvisionScreen(onBack: () -> Unit, onDone: () -> Unit) {
             IconCircleButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.action_back), onBack, size = 72.dp)
             Spacer(Modifier.width(20.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.provision_title), style = Type.TitleL)
-                Text(stringResource(R.string.provision_sub), style = Type.Caption, color = Palette.Text2)
+                Text(stringResource(R.string.provision_it_camera_title), style = Type.TitleL)
+                Text(stringResource(R.string.provision_it_camera_sub), style = Type.Caption, color = Palette.Text2)
             }
-            Icon(Icons.Outlined.QrCodeScanner, null, tint = Palette.Brand400, modifier = Modifier.size(40.dp))
         }
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            Box(
-                Modifier
-                    .weight(1.2f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Palette.Bg1)
-                    .border(1.dp, Palette.Stroke, RoundedCornerShape(28.dp)),
-            ) {
-                when {
-                    hasCamPermission && cameraOn && !busy && cameraError == null -> {
-                        keyCamera(cameraRetry) {
-                            QrCameraPreview(
-                                onQr = { raw -> runRedeem(raw, ProvisionSource.QR) },
-                                onError = { msg ->
-                                    cameraError = msg
-                                    cameraOn = false
-                                    status = msg
-                                },
-                                onBound = { cameraError = null },
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                    else -> {
-                        Column(
-                            Modifier.fillMaxSize().padding(32.dp),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Text(
-                                when {
-                                    busy -> stringResource(R.string.provision_redeeming)
-                                    cameraError != null -> cameraError!!
-                                    !hasCamPermission -> stringResource(R.string.provision_camera_needed)
-                                    else -> stringResource(R.string.provision_camera_paused)
-                                },
-                                style = Type.Body,
-                                color = Palette.Warning,
-                            )
-                            Spacer(Modifier.height(16.dp))
-                            if (!hasCamPermission) {
-                                SecondaryButton(stringResource(R.string.provision_grant_camera), { ensureCamera() }, height = 64.dp)
-                            } else {
-                                SecondaryButton(stringResource(R.string.provision_retry_camera), { ensureCamera() }, height = 64.dp)
-                            }
-                        }
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(Palette.Bg1)
+                .border(1.dp, Palette.Stroke, RoundedCornerShape(28.dp)),
+        ) {
+            when {
+                hasCamPermission && cameraOn && !busy && cameraError == null -> {
+                    key(cameraRetry) {
+                        QrCameraPreview(
+                            onQr = { runRedeem(it) },
+                            onError = { msg ->
+                                cameraError = msg
+                                cameraOn = false
+                                status = msg
+                            },
+                            onBound = { cameraError = null },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                 }
-                // Crop guide only — does not replace the live preview.
-                if (hasCamPermission && cameraOn && cameraError == null && !busy) {
-                    Box(
-                        Modifier
-                            .align(Alignment.Center)
-                            .size(220.dp)
-                            .border(3.dp, Palette.Brand400.copy(alpha = 0.85f), RoundedCornerShape(24.dp)),
-                    )
+                else -> {
+                    Column(
+                        Modifier.fillMaxSize().padding(32.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            when {
+                                busy -> stringResource(R.string.provision_redeeming)
+                                cameraError != null -> cameraError!!
+                                !hasCamPermission -> stringResource(R.string.provision_camera_needed)
+                                else -> stringResource(R.string.provision_camera_paused)
+                            },
+                            style = Type.Body,
+                            color = Palette.Warning,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        SecondaryButton(
+                            if (!hasCamPermission) stringResource(R.string.provision_grant_camera)
+                            else stringResource(R.string.provision_retry_camera),
+                            { ensureCamera() },
+                            height = 64.dp,
+                        )
+                    }
                 }
-            }
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(stringResource(R.string.provision_hint), style = Type.Body, color = Palette.Text2)
-                Text(stringResource(R.string.provision_admin_qr_note), style = Type.Caption, color = Palette.Text2)
-                status?.let {
-                    Text(
-                        it,
-                        style = Type.Caption,
-                        color = if (it.contains("已连接") || it.startsWith("已")) Palette.Success else Palette.Warning,
-                    )
-                }
-                if (settings.adminBaseUrl.isNotBlank()) {
-                    Text(
-                        stringResource(R.string.provision_admin_bound, settings.adminBaseUrl),
-                        style = Type.Caption,
-                        color = Palette.Text2,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                PrimaryButton(
-                    stringResource(R.string.provision_scan_again),
-                    {
-                        status = null
-                        ensureCamera()
-                    },
-                    height = 64.dp,
-                    enabled = !busy,
-                )
-                SecondaryButton(stringResource(R.string.action_back), onBack, height = 64.dp, enabled = !busy)
             }
         }
+        Spacer(Modifier.height(12.dp))
+        status?.let { Text(it, style = Type.Caption, color = Palette.Warning) }
+        SecondaryButton(stringResource(R.string.provision_back_to_show_qr), onBack, height = 56.dp)
     }
-}
-
-/** Forces PreviewView recreation after permission / retry. */
-@Composable
-private fun keyCamera(retry: Int, content: @Composable () -> Unit) {
-    key(retry) { content() }
 }
 
 @Composable
@@ -346,12 +514,7 @@ private fun QrCameraPreview(
                     mainExecutor,
                 )
             }
-            // Bind after layout so TextureView surface exists (COMPATIBLE mode).
-            if (view.width > 0 && view.height > 0) {
-                view.post(bindRunnable)
-            } else {
-                view.post(bindRunnable)
-            }
+            view.post(bindRunnable)
             onDispose {
                 view.removeCallbacks(bindRunnable)
                 runCatching { provider?.unbindAll() }
@@ -367,7 +530,6 @@ private fun QrCameraPreview(
         modifier = modifier,
         factory = { ctx ->
             PreviewView(ctx).apply {
-                // TextureView — required on transparent MainActivity; PERFORMANCE SurfaceView stays black.
                 implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                 scaleType = PreviewView.ScaleType.FILL_CENTER
                 layoutParams = ViewGroup.LayoutParams(
@@ -462,10 +624,6 @@ private fun bindCameraUseCases(
     )
 }
 
-/**
- * Prefer rear, then front, then external (MC G1 USB), then any CameraX-reported camera.
- * DEFAULT_BACK alone fails on boards that only expose LENS_FACING_EXTERNAL.
- */
 private fun cameraSelectorsInPriority(provider: ProcessCameraProvider): List<CameraSelector> {
     val ordered = mutableListOf<CameraSelector>()
     fun addIfPresent(selector: CameraSelector) {
@@ -476,15 +634,12 @@ private fun cameraSelectorsInPriority(provider: ProcessCameraProvider): List<Cam
     addIfPresent(CameraSelector.DEFAULT_BACK_CAMERA)
     addIfPresent(CameraSelector.DEFAULT_FRONT_CAMERA)
     addIfPresent(CameraSelector.Builder().requireLensFacing(CameraSelector.LENS_FACING_EXTERNAL).build())
-    // Any remaining CameraX cameras (OEM / USB variants).
     for (info in provider.availableCameraInfos) {
-        val selector = info.cameraSelector
-        addIfPresent(selector)
+        addIfPresent(info.cameraSelector)
     }
     return ordered
 }
 
-/** YUV_420_888 → NV21 for ZXing (handles row stride). */
 private fun androidx.camera.core.ImageProxy.toNv21(): ByteArray {
     val yPlane = planes[0]
     val uPlane = planes[1]
@@ -495,7 +650,6 @@ private fun androidx.camera.core.ImageProxy.toNv21(): ByteArray {
     val width = width
     val height = height
     val nv21 = ByteArray(width * height + width * height / 2)
-    // Y
     var out = 0
     val yRowStride = yPlane.rowStride
     val yPixelStride = yPlane.pixelStride
@@ -511,7 +665,6 @@ private fun androidx.camera.core.ImageProxy.toNv21(): ByteArray {
             }
         }
     }
-    // VU (NV21)
     val chromaHeight = height / 2
     val chromaWidth = width / 2
     val vRowStride = vPlane.rowStride
@@ -529,7 +682,7 @@ private fun androidx.camera.core.ImageProxy.toNv21(): ByteArray {
     return nv21
 }
 
-/** Compact paste field used only from Settings › 高级 (IT). */
+/** Compact paste field used from Settings › 高级 (IT) and admin-base on show-QR. */
 @Composable
 fun RedeemPasteField(
     value: String,
