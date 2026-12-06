@@ -46,6 +46,17 @@ class TokenVault(context: Context) {
 
     fun has(profileId: String): Boolean = prefs.contains(profileId)
 
+    /** Remove every Keystore-backed entry for [profileId] (token + `.apiKey` / `.secretId` / …). */
+    fun clearProfile(profileId: String) {
+        val keys = prefs.all.keys.filter { it == profileId || it.startsWith("$profileId.") }
+        if (keys.isEmpty()) return
+        prefs.edit().also { ed -> keys.forEach { ed.remove(it) } }.apply()
+    }
+
+    fun clearAll() {
+        prefs.edit().clear().apply()
+    }
+
     private companion object {
         const val ALIAS = "aihuiji_server_tokens"
         const val TRANSFORM = "AES/GCM/NoPadding"

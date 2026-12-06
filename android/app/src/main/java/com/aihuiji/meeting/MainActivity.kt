@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aihuiji.meeting.ui.history.HistoryScreen
 import com.aihuiji.meeting.ui.meeting.RawPointer
 import com.aihuiji.meeting.ui.onboarding.PermissionsScreen
+import com.aihuiji.meeting.ui.onboarding.QrProvisionScreen
 import com.aihuiji.meeting.ui.settings.SettingsScreen
 import com.aihuiji.meeting.ui.summary.GeneratingScreen
 import com.aihuiji.meeting.ui.summary.SummaryScreen
@@ -34,6 +35,7 @@ import com.aihuiji.meeting.ui.theme.AiHuijiTheme
 
 sealed interface Route {
     data object Permissions : Route
+    data object Provision : Route
     data object History : Route
     data object Settings : Route
     data class Generating(val id: String) : Route
@@ -68,6 +70,7 @@ class MainActivity : ComponentActivity() {
         val id = intent?.getStringExtra(EXTRA_ID)
         when (intent?.getStringExtra(EXTRA_ROUTE)) {
             ROUTE_SETTINGS -> stack.add(Route.Settings)
+            ROUTE_PROVISION -> stack.add(Route.Provision)
             ROUTE_SUMMARY -> if (id != null) {
                 stack.add(if (container.repository.get(id)?.summary != null) Route.Summary(id) else Route.Generating(id))
             }
@@ -133,9 +136,17 @@ class MainActivity : ComponentActivity() {
                     onDone = { if (stack.size > 1) stack.removeAt(stack.lastIndex) else finish() },
                     onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) else finish() },
                 )
+                Route.Provision -> QrProvisionScreen(
+                    onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) else finish() },
+                    onDone = { finish() },
+                )
                 is Route.Generating -> GeneratingScreen(route.id, onDone = { replaceTop(Route.Summary(route.id)) }, onHome = { finish() })
                 is Route.Summary -> SummaryScreen(route.id, onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) else finish() })
-                Route.Settings -> SettingsScreen(onBack = { stack.removeAt(stack.lastIndex) }, onPermissions = { push(Route.Permissions) })
+                Route.Settings -> SettingsScreen(
+                    onBack = { stack.removeAt(stack.lastIndex) },
+                    onPermissions = { push(Route.Permissions) },
+                    onProvision = { push(Route.Provision) },
+                )
             }
         }
     }
@@ -145,6 +156,7 @@ class MainActivity : ComponentActivity() {
         private const val EXTRA_ID = "id"
         const val ROUTE_HISTORY = "history"
         const val ROUTE_SETTINGS = "settings"
+        const val ROUTE_PROVISION = "provision"
         const val ROUTE_SUMMARY = "summary"
 
         fun open(context: Context, route: String, id: String? = null) {

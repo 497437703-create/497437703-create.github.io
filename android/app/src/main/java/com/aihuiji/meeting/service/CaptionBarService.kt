@@ -657,6 +657,7 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             start = { LauncherActivity.requestStart(this, settingsStore.value.remoteAudio) },
             openRecords = { MainActivity.open(this, MainActivity.ROUTE_HISTORY) },
             openSettings = { MainActivity.open(this, MainActivity.ROUTE_SETTINGS) },
+            openProvision = { MainActivity.open(this, MainActivity.ROUTE_PROVISION) },
             openMinutes = { MainActivity.open(this, MainActivity.ROUTE_SUMMARY, it) },
             takeAway = { TakeawayActivity.openQr(this, it) },
             saveLocal = ::saveMinutesLocally,

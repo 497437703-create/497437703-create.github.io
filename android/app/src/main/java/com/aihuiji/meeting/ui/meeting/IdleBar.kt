@@ -84,6 +84,7 @@ class IdleActions(
     val start: () -> Unit,
     val openRecords: () -> Unit,
     val openSettings: () -> Unit,
+    val openProvision: () -> Unit,
     val openMinutes: (String) -> Unit,
     val takeAway: (String) -> Unit,
     val saveLocal: (String) -> Unit,
@@ -162,6 +163,7 @@ fun IdleBarContent(
                     settings = settings,
                     generation = generation?.takeIf { it.meetingId != seenMinutes },
                     onStart = actions.start,
+                    onProvision = actions.openProvision,
                     onMinutes = { id -> seenMinutes = id; actions.openMinutes(id) },
                     onTakeAway = { id -> seenMinutes = id; actions.takeAway(id) },
                     onSaveLocal = actions.saveLocal,
@@ -201,9 +203,17 @@ private fun IdleToolbar(
                     Text(stringResource(R.string.app_name), style = Type.Label.copy(fontSize = 28.sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
                     Spacer(Modifier.width(16.dp))
                 }
-                // One kind label + status light only (no「已连接 / 演示 / 使用中」).
+                // 公有云 / 私有云 only; green when vault-ready, amber when needs 手机扫码接入.
+                val tokens = LocalContext.current.container.tokens
                 val profile = settings.activeProfile
-                StatusPill(profile.resolvedDisplayName(), Palette.Success)
+                val ready = remember(profile, settings.provisioned) {
+                    profile.isReady { slot -> tokens.has(slot.key(profile.id)) }
+                }
+                StatusPill(
+                    if (ready) profile.resolvedDisplayName()
+                    else stringResource(R.string.server_not_ready, profile.resolvedDisplayName()),
+                    if (ready) Palette.Success else Palette.Warning,
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 val targets = if (settings.translationEnabled) settings.targetLangs.filter { it != settings.primaryLang }.joinToString("·") { it.tag } else ""
@@ -242,6 +252,7 @@ private fun IdleBody(
     settings: AppSettings,
     generation: com.aihuiji.meeting.meeting.Generation?,
     onStart: () -> Unit,
+    onProvision: () -> Unit,
     onMinutes: (String) -> Unit,
     onTakeAway: (String) -> Unit,
     onSaveLocal: (String) -> Unit,
@@ -249,18 +260,29 @@ private fun IdleBody(
 ) {
     val tokens = LocalContext.current.container.tokens
     val profile = settings.activeProfile
-    val ready = remember(profile) { profile.isReady { slot -> tokens.has(slot.key(profile.id)) } }
+    val ready = remember(profile, settings.provisioned) { profile.isReady { slot -> tokens.has(slot.key(profile.id)) } }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 32.dp), contentAlignment = Alignment.Center) {
         val room = maxHeight
         val heroHeight = (room * 0.4f).coerceIn(60.dp, 84.dp).let { if (generation != null) minOf(it, maxOf(48.dp, room - 64.dp - HERO_GAP)) else it }
         val heroWidth = minOf(heroHeight * 2.6f, maxWidth)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            HeroStartButton(stringResource(R.string.start_meeting), onStart, heroWidth, heroHeight, ready)
+            if (!ready && generation == null) {
+                // End-user primary path: phone scans device QR (no short Key; no APK camera CTA).
+                HeroStartButton(stringResource(R.string.provision_scan_cta), onProvision, heroWidth, heroHeight, ready = false)
+            } else {
+                HeroStartButton(stringResource(R.string.start_meeting), onStart, heroWidth, heroHeight, ready)
+            }
             if (generation == null) {
                 if (room >= 250.dp) {
                     Spacer(Modifier.height(14.dp))
                     Text(
-                        stringResource(if (settings.remoteAudio) R.string.idle_video_on else R.string.idle_hint),
+                        stringResource(
+                            when {
+                                !ready -> R.string.provision_idle_hint
+                                settings.remoteAudio -> R.string.idle_video_on
+                                else -> R.string.idle_hint
+                            },
+                        ),
                         style = Type.Caption,
                         color = Palette.Text2.copy(alpha = 0.8f),
                         textAlign = TextAlign.Center,

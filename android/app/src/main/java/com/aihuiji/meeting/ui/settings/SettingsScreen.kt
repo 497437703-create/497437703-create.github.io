@@ -85,7 +85,7 @@ import kotlinx.coroutines.launch
 
 /** S13 settings, behind the admin PIN (§9.4). */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onPermissions: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onPermissions: () -> Unit, onProvision: () -> Unit) {
     val container = LocalContext.current.container
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     var unlocked by remember { mutableStateOf(false) }
@@ -101,12 +101,12 @@ fun SettingsScreen(onBack: () -> Unit, onPermissions: () -> Unit) {
         )
         return
     }
-    SettingsContent(onBack, onPermissions)
+    SettingsContent(onBack, onPermissions, onProvision)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit) {
+private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit, onProvision: () -> Unit) {
     val ctx = LocalContext.current
     val container = ctx.container
     val s by container.settings.settings.collectAsStateWithLifecycle()
@@ -139,9 +139,10 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit) {
                     }
                     val profile = s.profiles.firstOrNull { it.kind == tab } ?: s.activeProfile
                     key(profile.id, tab) {
-                        if (profile.isPublicCloud) PublicCloudSimpleEditor(profile)
-                        else PrivateCloudEditor(profile)
+                        if (profile.isPublicCloud) PublicCloudSimpleEditor(profile, onProvision)
+                        else PrivateCloudEditor(profile, onProvision)
                     }
+                    AdvancedItSection(profileId = profile.id, onProvision = onProvision)
                     // allowCloudFallback stays false by default; no user-facing toggle.
                 }
                 Section(stringResource(R.string.settings_meeting_defaults)) {
@@ -278,19 +279,18 @@ private fun CloudKindTabs(selected: ProfileKind, onSelect: (ProfileKind) -> Unit
     }
 }
 
-/** 公有云 tab: AppId + ASR/LLM credentials + 测试连接 (kind already on top tabs; no SKU labels). */
+/** 公有云 tab: status + 手机扫码接入 + 测试连接 (no cloud-vendor key wall on main path). */
 @Composable
-private fun PublicCloudSimpleEditor(profile: ServerProfile) {
+private fun PublicCloudSimpleEditor(profile: ServerProfile, onProvision: () -> Unit) {
     val ctx = LocalContext.current
     val container = ctx.container
     val scope = rememberCoroutineScope()
+    val tokens = container.tokens
+    val ready = remember(profile) { profile.isReady { slot -> tokens.has(slot.key(profile.id)) } }
     var result by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
     val okText = stringResource(R.string.test_ok)
     val failText = stringResource(R.string.test_failed)
-    fun save(edit: (ServerProfile) -> ServerProfile) = container.settings.update { s ->
-        s.copy(profiles = s.profiles.map { if (it.id == profile.id) edit(it).copy(demoBackend = false) else it })
-    }
 
     Column(
         Modifier
@@ -301,12 +301,12 @@ private fun PublicCloudSimpleEditor(profile: ServerProfile) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        ConfigField(stringResource(R.string.field_app_id), profile.appId, stringResource(R.string.field_app_id)) { v ->
-            save { it.copy(appId = v.trim()) }
-        }
-        SecretField(stringResource(R.string.field_secret_id), profile.id, SecretSlot.SECRET_ID)
-        SecretField(stringResource(R.string.field_secret_key), profile.id, SecretSlot.SECRET_KEY)
-        SecretField(stringResource(R.string.field_cloud_secret), profile.id, SecretSlot.API_KEY)
+        Text(
+            stringResource(if (ready) R.string.server_connected else R.string.server_not_ready, profile.resolvedDisplayName()),
+            style = Type.Label,
+            color = if (ready) Palette.Success else Palette.Warning,
+        )
+        PrimaryButton(stringResource(R.string.provision_scan_cta), onProvision, height = 64.dp)
         PrimaryButton(stringResource(R.string.profile_test), {
             if (testing) return@PrimaryButton
             testing = true
@@ -325,19 +325,18 @@ private fun PublicCloudSimpleEditor(profile: ServerProfile) {
     }
 }
 
-/** 私有云 tab: detailed operable fields (name, address, path, token, models, test). */
+/** 私有云 tab: status + address summary + 手机扫码; detailed edits under 高级. */
 @Composable
-private fun PrivateCloudEditor(profile: ServerProfile) {
+private fun PrivateCloudEditor(profile: ServerProfile, onProvision: () -> Unit) {
     val ctx = LocalContext.current
     val container = ctx.container
     val scope = rememberCoroutineScope()
+    val tokens = container.tokens
+    val ready = remember(profile) { profile.isReady { slot -> tokens.has(slot.key(profile.id)) } }
     var result by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
     val okText = stringResource(R.string.test_ok)
     val failText = stringResource(R.string.test_failed)
-    fun save(edit: (ServerProfile) -> ServerProfile) = container.settings.update { s ->
-        s.copy(profiles = s.profiles.map { if (it.id == profile.id) edit(it) else it })
-    }
 
     Column(
         Modifier
@@ -348,33 +347,15 @@ private fun PrivateCloudEditor(profile: ServerProfile) {
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // Kind label is only on the top 公有云|私有云 tabs — no in-panel status pill.
-        ConfigField(stringResource(R.string.profile_display_name), profile.displayName, stringResource(R.string.profile_private_cloud)) { v ->
-            save { it.copy(displayName = v.trim()) }
+        Text(
+            stringResource(if (ready) R.string.server_connected else R.string.server_not_ready, profile.resolvedDisplayName()),
+            style = Type.Label,
+            color = if (ready) Palette.Success else Palette.Warning,
+        )
+        if (profile.baseUrl.isNotBlank()) {
+            Text(profile.baseUrl, style = Type.Caption, color = Palette.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        ConfigField(stringResource(R.string.field_onprem_url), profile.baseUrl, stringResource(R.string.field_onprem_url_hint)) { v -> save { it.copy(baseUrl = v.trim()) } }
-        ConfigField(stringResource(R.string.field_asr_path), profile.asrPath, stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_ASR_PATH)) { v -> save { it.copy(asrPath = v.trim()) } }
-        ConfigField(stringResource(R.string.field_llm_url_onprem), profile.llmBaseUrl, stringResource(R.string.field_llm_url_onprem_hint)) { v -> save { it.copy(llmBaseUrl = v.trim()) } }
-        SecretField(stringResource(R.string.field_token), profile.id, SecretSlot.TOKEN)
-        // Three independent model fields (ASR / translation / minutes) — not combined in one row.
-        ConfigField(
-            stringResource(R.string.field_asr_model),
-            profile.asrModel,
-            stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_ASR_MODEL),
-        ) { v -> save { it.copy(asrModel = v.trim()) } }
-        ConfigField(
-            stringResource(R.string.field_translation_model),
-            profile.translationModel,
-            stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_TRANSLATION_MODEL),
-        ) { v -> save { it.copy(translationModel = v.trim()) } }
-        ConfigField(
-            stringResource(R.string.field_summary_model),
-            profile.summaryModel,
-            stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_SUMMARY_MODEL),
-        ) { v -> save { it.copy(summaryModel = v.trim()) } }
-        Labeled(stringResource(R.string.field_timeout)) {
-            listOf(10, 20, 30, 60).forEach { sec -> Chip(stringResource(R.string.seconds, sec), profile.timeoutSec == sec, { save { it.copy(timeoutSec = sec) } }) }
-        }
+        PrimaryButton(stringResource(R.string.provision_scan_cta), onProvision, height = 64.dp)
         PrimaryButton(stringResource(R.string.profile_test), {
             if (testing) return@PrimaryButton
             testing = true
@@ -394,6 +375,132 @@ private fun PrivateCloudEditor(profile: ServerProfile) {
             Text(stringResource(R.string.profile_cleartext), style = Type.Caption, color = Palette.Warning)
         }
         result?.let { Text(it, style = Type.Caption, color = if (it.startsWith(okText)) Palette.Success else Palette.Warning) }
+    }
+}
+
+/** IT-only: admin base URL, short Key redeem, manual vault fill. Default collapsed. */
+@Composable
+private fun AdvancedItSection(profileId: String, onProvision: () -> Unit) {
+    val ctx = LocalContext.current
+    val container = ctx.container
+    val s by container.settings.settings.collectAsStateWithLifecycle()
+    val profile = s.profiles.firstOrNull { it.id == profileId } ?: s.activeProfile
+    val scope = rememberCoroutineScope()
+    var expanded by remember { mutableStateOf(false) }
+    var adminBase by remember(s.adminBaseUrl) {
+        mutableStateOf(
+            s.adminBaseUrl.ifBlank {
+                com.aihuiji.meeting.data.PairAdminBaseSeeder.resolve(container.settings)
+            },
+        )
+    }
+    var accessKey by remember { mutableStateOf("") }
+    var redeemMsg by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SecondaryButton(
+            stringResource(if (expanded) R.string.settings_advanced_hide else R.string.settings_advanced),
+            { expanded = !expanded },
+            height = 56.dp,
+        )
+        if (!expanded) return
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Palette.Bg1)
+                .border(1.dp, Palette.Stroke, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ConfigField(stringResource(R.string.field_admin_base), adminBase, stringResource(R.string.field_admin_base_hint)) { v ->
+                adminBase = v.trim()
+                container.settings.update { it.copy(adminBaseUrl = v.trim()) }
+            }
+            com.aihuiji.meeting.ui.onboarding.RedeemPasteField(
+                value = accessKey,
+                onChange = { accessKey = it },
+                hint = stringResource(R.string.field_access_key_hint),
+            )
+            SecondaryButton(
+                stringResource(R.string.provision_redeem_key),
+                {
+                    if (busy) return@SecondaryButton
+                    val base = adminBase.ifBlank { s.adminBaseUrl }
+                    if (base.isBlank() || accessKey.isBlank()) {
+                        redeemMsg = ctx.getString(R.string.provision_need_admin_base)
+                        return@SecondaryButton
+                    }
+                    busy = true
+                    redeemMsg = ctx.getString(R.string.provision_redeeming)
+                    scope.launch {
+                        when (val result = container.redeemClient.redeem(base, accessKey.trim(), container.deviceId())) {
+                            is com.aihuiji.meeting.data.RedeemResult.Failed -> redeemMsg = result.message
+                            is com.aihuiji.meeting.data.RedeemResult.Ok -> {
+                                container.profileImporter.apply(
+                                    result.response,
+                                    result.adminBaseUrl,
+                                    com.aihuiji.meeting.data.ProvisionSource.ACCESS_KEY,
+                                )
+                                redeemMsg = ctx.getString(R.string.provision_key_ok)
+                                accessKey = ""
+                            }
+                        }
+                        busy = false
+                    }
+                },
+                height = 56.dp,
+                enabled = !busy,
+            )
+            redeemMsg?.let { Text(it, style = Type.Caption, color = Palette.Warning) }
+
+            if (profile.isPublicCloud) {
+                ConfigField(stringResource(R.string.field_app_id), profile.appId, stringResource(R.string.field_app_id)) { v ->
+                    container.settings.update { cur ->
+                        cur.copy(
+                            profiles = cur.profiles.map { if (it.id == profile.id) it.copy(appId = v.trim(), demoBackend = false) else it },
+                            provisionSource = "manual_override",
+                        )
+                    }
+                }
+                SecretField(stringResource(R.string.field_secret_id), profile.id, SecretSlot.SECRET_ID)
+                SecretField(stringResource(R.string.field_secret_key), profile.id, SecretSlot.SECRET_KEY)
+                SecretField(stringResource(R.string.field_cloud_secret), profile.id, SecretSlot.API_KEY)
+            } else {
+                fun save(edit: (ServerProfile) -> ServerProfile) = container.settings.update { cur ->
+                    cur.copy(
+                        profiles = cur.profiles.map { if (it.id == profile.id) edit(it).copy(demoBackend = false) else it },
+                        provisionSource = "manual_override",
+                    )
+                }
+                ConfigField(stringResource(R.string.field_onprem_url), profile.baseUrl, stringResource(R.string.field_onprem_url_hint)) { v ->
+                    save { it.copy(baseUrl = v.trim()) }
+                }
+                ConfigField(stringResource(R.string.field_asr_path), profile.asrPath, stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_ASR_PATH)) { v ->
+                    save { it.copy(asrPath = v.trim()) }
+                }
+                ConfigField(stringResource(R.string.field_llm_url_onprem), profile.llmBaseUrl, stringResource(R.string.field_llm_url_onprem_hint)) { v ->
+                    save { it.copy(llmBaseUrl = v.trim()) }
+                }
+                SecretField(stringResource(R.string.field_token), profile.id, SecretSlot.TOKEN)
+                ConfigField(stringResource(R.string.field_asr_model), profile.asrModel, stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_ASR_MODEL)) { v ->
+                    save { it.copy(asrModel = v.trim()) }
+                }
+                ConfigField(stringResource(R.string.field_translation_model), profile.translationModel, stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_TRANSLATION_MODEL)) { v ->
+                    save { it.copy(translationModel = v.trim()) }
+                }
+                ConfigField(stringResource(R.string.field_summary_model), profile.summaryModel, stringResource(R.string.default_hint, HunyuanDefaults.ONPREM_SUMMARY_MODEL)) { v ->
+                    save { it.copy(summaryModel = v.trim()) }
+                }
+            }
+            SecondaryButton(stringResource(R.string.provision_scan_cta), onProvision, height = 56.dp)
+            SecondaryButton(
+                stringResource(R.string.provision_disconnect),
+                { container.profileImporter.disconnect(); redeemMsg = ctx.getString(R.string.provision_disconnected) },
+                height = 56.dp,
+            )
+        }
     }
 }
 
@@ -417,7 +524,8 @@ private fun ConfigField(label: String, value: String, hint: String, modifier: Mo
 /** Credential written to the Keystore-backed vault on save; never shown again or stored in settings. */
 @Composable
 private fun SecretField(label: String, profileId: String, slot: SecretSlot) {
-    val vault = LocalContext.current.container.tokens
+    val container = LocalContext.current.container
+    val vault = container.tokens
     var text by remember(profileId, slot) { mutableStateOf("") }
     var saved by remember(profileId, slot) { mutableStateOf(vault.has(slot.key(profileId))) }
     Column {
@@ -427,6 +535,7 @@ private fun SecretField(label: String, profileId: String, slot: SecretSlot) {
             vault.put(slot.key(profileId), text.trim())
             saved = text.isNotBlank()
             text = ""
+            container.settings.update { it.copy(provisionSource = "manual_override") }
         })
     }
 }

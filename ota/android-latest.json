@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261205.006",
-  "versionCode": 61205006,
-  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-release-minsdk28-live-tencent-caption.apk",
-  "sha256": "a633e2cd9d0440041e805c68eefe91ab97abf6c85a758bc95b87c100ad471783",
-  "notes": "AI 会记：关闭 DemoProviders 默认路径；真实麦→腾讯 HY ASR/翻译/纪要流式字幕。v20261205.006。",
+  "versionName": "v20261206.005",
+  "versionCode": 61206005,
+  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-qr-cloud-provision.apk",
+  "sha256": "a2a189f2403148bbb7604309417ccc517a6385cdc71189c9e41ffcb563f19a9b",
+  "notes": "AI 会记：默认管理端隧道轮换 affiliate-consultants-viking-exists；出示码页仍无手填。v20261206.005。",
   "minSdk": 28
 }
