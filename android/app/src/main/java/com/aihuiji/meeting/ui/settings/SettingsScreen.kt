@@ -52,6 +52,7 @@ import com.aihuiji.meeting.BuildConfig
 import com.aihuiji.meeting.R
 import com.aihuiji.meeting.UpdateActivity
 import com.aihuiji.meeting.container
+import com.aihuiji.meeting.core.model.AppSettings
 import com.aihuiji.meeting.core.model.CaptionRows
 import com.aihuiji.meeting.core.model.CaptionSize
 import com.aihuiji.meeting.update.UpdateCheckResult
@@ -67,6 +68,7 @@ import com.aihuiji.meeting.core.model.Templates
 import com.aihuiji.meeting.core.model.TranslationDisplay
 import com.aihuiji.meeting.core.provider.HealthResult
 import com.aihuiji.meeting.data.SettingsStore
+import com.aihuiji.meeting.integration.ZhiqingProtocol
 import com.aihuiji.meeting.ui.components.BigSwitch
 import com.aihuiji.meeting.ui.components.Chip
 import com.aihuiji.meeting.ui.components.IconCircleButton
@@ -124,6 +126,7 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit, onPro
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Section(stringResource(R.string.settings_server)) {
                     // Tab first: 公有云 | 私有云 — switching also selects that Server Profile.
+                    // End-user labels stay 公有云 / 私有云 only (never SCH-900S1 / S1/S2 in UI).
                     var tab by remember(s.activeProfileId) {
                         mutableStateOf(s.activeProfile.kind)
                     }
@@ -137,6 +140,7 @@ private fun SettingsContent(onBack: () -> Unit, onPermissions: () -> Unit, onPro
                             )
                         }
                     }
+                    ManagedConfigBanner(s)
                     val profile = s.profiles.firstOrNull { it.kind == tab } ?: s.activeProfile
                     key(profile.id, tab) {
                         if (profile.isPublicCloud) PublicCloudSimpleEditor(profile, onProvision)
@@ -248,6 +252,34 @@ private fun vcName(pkg: String) = when (pkg) {
     "com.microsoft.teams" -> "Teams"
     "com.tencent.wework" -> "企业微信"
     else -> pkg
+}
+
+/** Shows 智擎 managed source/status under AI 服务; never surfaces SCH-900S1 SKU names. */
+@Composable
+private fun ManagedConfigBanner(settings: AppSettings) {
+    if (settings.provisionSource != ZhiqingProtocol.PROVISION_SOURCE || !settings.provisioned) return
+    val managed = LocalContext.current.container.zhiqingManaged.read().active
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Palette.Bg1)
+            .border(1.dp, Palette.Stroke, RoundedCornerShape(18.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(stringResource(R.string.settings_managed_source), style = Type.Label, color = Palette.Text1)
+        if (managed != null) {
+            Text(
+                stringResource(R.string.settings_managed_status, managed.version),
+                style = Type.Caption,
+                color = Palette.Text2,
+            )
+        } else {
+            Text(stringResource(R.string.settings_managed_unscoped), style = Type.Caption, color = Palette.Text2)
+        }
+        Text(stringResource(R.string.settings_managed_hint), style = Type.Caption, color = Palette.Text2)
+    }
 }
 
 @Composable

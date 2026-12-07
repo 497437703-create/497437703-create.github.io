@@ -283,6 +283,10 @@
     <string name="settings_title">设置</string>
     <string name="settings_server">AI 服务</string>
     <string name="settings_server_hint"> </string>
+    <string name="settings_managed_source">配置来源：智擎托管</string>
+    <string name="settings_managed_status">托管状态：已生效 · 版本 %1$d</string>
+    <string name="settings_managed_unscoped">托管状态：已生效</string>
+    <string name="settings_managed_hint">AI 服务由组织集控下发；本机扫码接入仍可用作排障。</string>
     <string name="settings_fallback">允许回退到公有云</string>
     <string name="settings_fallback_hint"> </string>
     <string name="fallback_to_cloud">私有云不可用，本场会议已改用公有云</string>

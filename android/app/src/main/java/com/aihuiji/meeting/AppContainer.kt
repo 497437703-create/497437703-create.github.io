@@ -13,6 +13,7 @@ import com.aihuiji.meeting.data.TencentHyCredentialSeeder
 import com.aihuiji.meeting.data.TokenVault
 import com.aihuiji.meeting.device.DeviceChecker
 import com.aihuiji.meeting.export.Exporter
+import com.aihuiji.meeting.integration.ZhiqingManagedStore
 import com.aihuiji.meeting.meeting.MeetingController
 import com.aihuiji.meeting.service.MeetingForegroundService
 import com.aihuiji.meeting.update.HttpJsonUpdateSource
@@ -29,6 +30,7 @@ class AppContainer(context: Context) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settings = SettingsStore(context)
     val tokens = TokenVault(context)
+    val zhiqingManaged = ZhiqingManagedStore(context)
     val repository = MeetingRepository(File(context.filesDir, "meetings"))
     val providers = ProviderFactory(File(context.cacheDir, "spool").apply { mkdirs() }) { id, slot -> tokens.get(slot.key(id)) }
     val redeemClient = DeviceRedeemClient()

@@ -32,6 +32,8 @@
         <package android:name="com.ss.android.lark" />
         <package android:name="com.microsoft.teams" />
         <package android:name="com.tencent.wework" />
+        <!-- 联想智擎集控 App — package visibility for Binder caller cert checks -->
+        <package android:name="com.zyd.player" />
     </queries>
 
     <application
@@ -114,6 +116,16 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="floating_caption_overlay" />
+        </service>
+
+        <!-- 智擎 managed config IPC — bindable without opening UI / starting a meeting -->
+        <service
+            android:name=".integration.ZhiqingConfigService"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="com.aihuiji.meeting.integration.IZhiqingConfigService" />
+            </intent-filter>
         </service>
 
         <provider
