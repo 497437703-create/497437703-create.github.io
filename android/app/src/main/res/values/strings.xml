@@ -455,6 +455,11 @@
     <string name="bar_caption_rows">字幕行数</string>
     <string name="bar_rows_n">%1$d 行</string>
     <string name="action_minimize">最小化</string>
+    <string name="action_fullscreen">全屏字幕</string>
+    <string name="action_exit_fullscreen">退出全屏</string>
+    <string name="fullscreen_source">原文</string>
+    <string name="fullscreen_translation">译文</string>
+    <string name="fullscreen_translation_off">翻译已关闭</string>
     <string name="idle_ready">就绪</string>
     <string name="idle_hint">点一下开始记录，字幕会浮在当前画面上，不会遮住其他应用</string>
     <string name="idle_records">会议记录</string>

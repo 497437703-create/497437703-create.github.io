@@ -34,7 +34,7 @@ android {
         // versionCode = (year-2020)*10_000_000 + month*100_000 + day*1_000 + serial
         val verYear = 2026
         val verMonth = 12
-        val verDay = 7
+        val verDay = 8
         val verSerial = 1
         versionCode = (verYear - 2020) * 10_000_000 + verMonth * 100_000 + verDay * 1_000 + verSerial
         versionName = "v%04d%02d%02d.%03d".format(verYear, verMonth, verDay, verSerial)

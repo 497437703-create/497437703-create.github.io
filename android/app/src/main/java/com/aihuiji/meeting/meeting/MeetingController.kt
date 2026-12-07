@@ -103,6 +103,13 @@ class MeetingController(
     /** The floating window is collapsed to the animated icon (idle or during a meeting). */
     val barMinimized: StateFlow<Boolean> = _barMinimized.asStateFlow()
 
+    private val _captionFullscreen = MutableStateFlow(false)
+    /**
+     * Optional reading mode: caption overlay fills the display with source on top and translation below.
+     * Independent of the floating caption bar; clearing this restores the prior floating geometry.
+     */
+    val captionFullscreen: StateFlow<Boolean> = _captionFullscreen.asStateFlow()
+
     private val _barSuppressed = MutableStateFlow(false)
     /** The floating window steps aside completely while a full dialog (post-meeting choice) is on screen. */
     val barSuppressed: StateFlow<Boolean> = _barSuppressed.asStateFlow()
@@ -318,7 +325,13 @@ class MeetingController(
     }
 
     fun setBarMinimized(minimized: Boolean) {
+        if (minimized) _captionFullscreen.value = false
         _barMinimized.value = minimized
+    }
+
+    fun setCaptionFullscreen(fullscreen: Boolean) {
+        if (fullscreen) _barMinimized.value = false
+        _captionFullscreen.value = fullscreen
     }
 
     fun setTranslation(enabled: Boolean, targets: List<Lang>) {
@@ -377,6 +390,8 @@ class MeetingController(
 
     private fun reset() {
         _live.value = null
+        _barMinimized.value = false
+        _captionFullscreen.value = false
         asrErrorText = null
         translationErrorText = null
         fallbackText = null

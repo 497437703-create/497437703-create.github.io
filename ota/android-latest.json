@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261207.001",
-  "versionCode": 61207001,
-  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-zhiqing-ipc-v20261207.001.apk",
-  "sha256": "ea6345b7b3f4cc221cd8319d8bb910b5de3bc82e1ac109f0038e904a65ce1a35",
-  "notes": "AI 会记：联想智擎 Android IPC v1（ZhiqingConfigService / zhiqing_managed）。手机扫码配对保留。v20261207.001。",
+  "versionName": "v20261208.001",
+  "versionCode": 61208001,
+  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-fullscreen-caption-v20261208.001.apk",
+  "sha256": "e582de9ab3218065cae2b0bab702fceeb28410c1a9c87ea9c016d5cc307bd01b",
+  "notes": "AI 会记：全屏双语字幕（上原文 / 下译文），浮窗字幕保留。叠智擎 IPC + 扫码配对。v20261208.001。",
   "minSdk": 28
 }

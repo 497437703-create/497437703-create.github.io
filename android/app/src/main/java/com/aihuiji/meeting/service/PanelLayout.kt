@@ -299,6 +299,15 @@ object PanelLayout {
         return (hDp * density).roundToInt().coerceIn(minH, maxH)
     }
 
+    /**
+     * Fullscreen caption reading layout: source dominates the upper region, translation the lower.
+     * Fractions are resolution-agnostic so tablets and 65–98" walls share the same composition.
+     */
+    fun fullscreenSourceWeight(): Float = 1.12f
+    fun fullscreenTranslationWeight(): Float = 1f
+    fun fullscreenSourceFraction(): Float =
+        fullscreenSourceWeight() / (fullscreenSourceWeight() + fullscreenTranslationWeight())
+
     fun initialRect(
         spec: PanelSpec,
         saved: BarBounds,

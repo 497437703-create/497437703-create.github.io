@@ -50,6 +50,7 @@ import com.aihuiji.meeting.ui.meeting.BarChrome
 import com.aihuiji.meeting.ui.meeting.CaptionBarContent
 import com.aihuiji.meeting.ui.meeting.CaptionControlContent
 import com.aihuiji.meeting.ui.meeting.CaptionSizing
+import com.aihuiji.meeting.ui.meeting.FullscreenCaptionContent
 import com.aihuiji.meeting.ui.meeting.LocalOrbWindowDp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aihuiji.meeting.ui.meeting.EDGE_ALL
@@ -241,13 +242,21 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             controller.barMinimized.collect { captionPanel.refreshVisibility() }
         }
         lifecycleScope.launch {
+            controller.captionFullscreen.collect { full ->
+                captionPanel.applyFullscreen(full)
+                controlPanel.refreshVisibility()
+            }
+        }
+        lifecycleScope.launch {
             // Discrete row presets are the reliable height path; re-apply when rows/font/translation change.
+            // Skip while fullscreen so the reading layout is not shrunk back to a row preset.
             combine(
                 settingsStore.settings.map { Triple(it.captionRows, it.captionSize, it.screenSize) },
                 controller.live.map { it?.translationEnabled },
-            ) { triple, translationOn -> triple to translationOn }
+                controller.captionFullscreen,
+            ) { triple, translationOn, full -> Triple(triple, translationOn, full) }
                 .distinctUntilChanged()
-                .collect { captionPanel.applyCaptionRowsHeight() }
+                .collect { (_, _, full) -> if (!full) captionPanel.applyCaptionRowsHeight() }
         }
         lifecycleScope.launch {
             combine(controller.live, snapshotFlow { dialog }, snapshotFlow { micDismissed }) { live, d, dismissed ->
@@ -394,10 +403,40 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             params = null
         }
 
-        private fun shouldHide() = controller.barSuppressed.value || (kind == PanelKind.CAPTION && controller.barMinimized.value)
+        private fun shouldHide(): Boolean {
+            if (controller.barSuppressed.value) return true
+            // Fullscreen reading fills the display — hide the orb so it does not sit on the text.
+            if (kind == PanelKind.CONTROL && controller.captionFullscreen.value) return true
+            if (kind == PanelKind.CAPTION && controller.barMinimized.value && !controller.captionFullscreen.value) return true
+            return false
+        }
 
         fun refreshVisibility() {
             view?.visibility = if (shouldHide()) View.GONE else View.VISIBLE
+        }
+
+        /** Expand caption overlay to the full display, or restore the floating dock geometry. */
+        fun applyFullscreen(fullscreen: Boolean) {
+            if (kind != PanelKind.CAPTION || screenW <= 0 || screenH <= 0) return
+            if (view == null) return
+            if (fullscreen) {
+                // Persist the floating rect first so exit can restore drag/resize place.
+                if (!isMini) {
+                    val cur = currentRect()
+                    if (cur.width() > 0 && cur.height() < screenH) {
+                        barRect.set(cur)
+                        saveBounds(BarBounds(cur.left, cur.top, cur.width(), cur.height()))
+                    }
+                }
+                isMini = false
+                applyRect(Rect(0, 0, screenW, screenH))
+                refreshVisibility()
+            } else {
+                restoreRects()
+                applyCaptionRowsHeight()
+                if (!isMini) applyRect(barRect)
+                refreshVisibility()
+            }
         }
 
         /** The orb's content asks for room: grow around the fixed orb window, to its left and above / below (and back). */
@@ -672,6 +711,8 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
             openEnd = { dialog = LiveOverlay.End },
             segmentMenu = { dialog = LiveOverlay.SegmentMenu(it) },
             wantKeyboard = { controlPanel.setKeyboard(it) },
+            enterFullscreen = { controller.setCaptionFullscreen(true) },
+            exitFullscreen = { controller.setCaptionFullscreen(false) },
         )
     }
 
@@ -687,7 +728,11 @@ class CaptionBarService : LifecycleService(), SavedStateRegistryOwner {
     @Composable
     private fun CaptionRoot(chrome: BarChrome) {
         val model = rememberLiveUiModel() ?: return
-        CaptionBarContent(model, actions, chrome)
+        val fullscreen by controller.captionFullscreen.collectAsStateWithLifecycle()
+        Crossfade(targetState = fullscreen, animationSpec = tween(220), label = "caption-mode") { full ->
+            if (full) FullscreenCaptionContent(model, actions)
+            else CaptionBarContent(model, actions, chrome)
+        }
     }
 
     @Composable
