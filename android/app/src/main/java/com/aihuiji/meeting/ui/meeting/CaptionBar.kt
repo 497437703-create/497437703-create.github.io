@@ -115,6 +115,8 @@ class BarActions(
     val openEnd: () -> Unit,
     val segmentMenu: (Segment) -> Unit,
     val wantKeyboard: (Boolean) -> Unit,
+    val enterFullscreen: () -> Unit = {},
+    val exitFullscreen: () -> Unit = {},
 )
 
 internal enum class BarMenu { LANGUAGE, FONT }

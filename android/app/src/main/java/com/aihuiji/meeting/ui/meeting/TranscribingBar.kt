@@ -27,7 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Remove
@@ -137,12 +139,16 @@ fun CaptionBarContent(model: LiveUiModel, actions: BarActions, chrome: BarChrome
             userScroll = true,
             empty = { BarListening(model) },
         )
-        CaptionStatusChip(
-            model,
+        Row(
             Modifier
                 .align(Alignment.TopEnd)
                 .padding(top = TranscribingV3.StatusChipTop, end = TranscribingV3.StatusChipEnd),
-        )
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CaptionFullscreenButton(onClick = actions.enterFullscreen)
+            CaptionStatusChip(model)
+        }
         LinkBanner(model.live.link, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
         ServiceErrorBanner(model.live.serviceError, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp, start = 20.dp, end = 20.dp))
         // Free drag (above) + visible resize grips by default (boss feedback).
@@ -158,8 +164,9 @@ private data class RadialSlot(val angleDeg: Float)
 private val SlotPause = RadialSlot(90f)
 private val SlotLanguage = RadialSlot(135f)
 private val SlotFont = RadialSlot(180f)
-private val SlotMinimize = RadialSlot(225f)
-private val SlotClose = RadialSlot(270f)
+private val SlotFullscreen = RadialSlot(210f)
+private val SlotMinimize = RadialSlot(240f)
+private val SlotClose = RadialSlot(285f)
 
 /**
  * @param minimized caption bar hidden: the orb is all that is left, and tapping it brings the caption bar back.
@@ -217,6 +224,7 @@ fun CaptionControlContent(
                     }
                 },
                 onSub = { sub = if (sub == it) null else it },
+                onFullscreen = { expanded = false; actions.enterFullscreen() },
                 onMinimize = { expanded = false; actions.minimize() },
                 onClose = actions.openEnd,
             )
@@ -243,6 +251,7 @@ private fun RadialBox(
     sub: BarMenu?,
     onOrb: () -> Unit,
     onSub: (BarMenu) -> Unit,
+    onFullscreen: () -> Unit,
     onMinimize: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -274,6 +283,7 @@ private fun RadialBox(
                     cx, cy, SlotFont, Icons.Outlined.TextFields, stringResource(Labels.barFont(model.settings.captionSize)),
                     selected = sub == BarMenu.FONT,
                 ) { onSub(BarMenu.FONT) }
+                RadialItem(cx, cy, SlotFullscreen, Icons.Outlined.Fullscreen, stringResource(R.string.action_fullscreen), onClick = onFullscreen)
                 RadialItem(cx, cy, SlotMinimize, Icons.Outlined.Remove, stringResource(R.string.action_minimize), onClick = onMinimize)
                 RadialItem(cx, cy, SlotClose, Icons.Outlined.Close, stringResource(R.string.action_close), onClick = onClose)
             }

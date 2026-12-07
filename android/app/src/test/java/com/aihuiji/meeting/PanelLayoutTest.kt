@@ -52,6 +52,15 @@ class PanelLayoutTest {
     }
 
     @Test
+    fun fullscreenCaptionKeepsSourceDominantAndIndependentOfResolution() {
+        val frac = PanelLayout.fullscreenSourceFraction()
+        assertTrue(frac > 0.5f && frac < 0.6f)
+        // Same composition on tablet 1920×1080 and 4K wall — fractions, not fixed px.
+        assertEquals(PanelLayout.fullscreenSourceWeight() / PanelLayout.fullscreenTranslationWeight(), 1.12f, 0.001f)
+        assertTrue(PanelLayout.CAPTION.maxHFraction < 1f) // floating bar stays capped; fullscreen is a separate mode
+    }
+
+    @Test
     fun captionRowPresetsScaleHeightWithoutClippingBilingualPairs() {
         val sizeSp = 34
         val h2 = PanelLayout.captionBarHeightDp(2, sizeSp, bilingual = true)

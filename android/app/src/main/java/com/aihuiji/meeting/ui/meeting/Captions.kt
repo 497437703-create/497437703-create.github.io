@@ -106,6 +106,10 @@ object CaptionSizing {
     fun bar(@Suppress("UNUSED_PARAMETER") base: ScreenSizeClass, size: CaptionSize): Int =
         (BAR_BODY_SP + step(size) * 4).coerceIn(26, 56)
 
+    /** Fullscreen reading size for 65–98" walls (UI spec §4.3 字幕-全屏). */
+    fun fullscreen(base: ScreenSizeClass, size: CaptionSize): Int =
+        inRoom(if (base == ScreenSizeClass.AUTO) ScreenSizeClass.IN86 else base, size)
+
     const val BAR_BODY_SP = 34
 
     private fun step(size: CaptionSize) = when (size) {
