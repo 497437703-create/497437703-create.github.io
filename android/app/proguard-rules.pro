@@ -9,3 +9,7 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+# 智擎 AIDL / Binder stub
+-keep class com.aihuiji.meeting.integration.IZhiqingConfigService { *; }
+-keep class com.aihuiji.meeting.integration.IZhiqingConfigService$* { *; }
+-keep class com.aihuiji.meeting.integration.ZhiqingConfigService { *; }

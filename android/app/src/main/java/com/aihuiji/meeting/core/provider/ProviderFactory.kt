@@ -24,10 +24,19 @@ class ProviderFactory(
     /** Preferred entry: profile → [ModelGateway]. */
     fun open(profile: ServerProfile): ModelGateway = HttpModelGateway(profile, create(profile))
 
-    fun create(profile: ServerProfile): ProviderBundle {
+    fun create(profile: ServerProfile): ProviderBundle = create(profile, secret)
+
+    /**
+     * Build providers using a fixed secret resolver (meeting-scoped immutable snapshot).
+     * Live ASR / translation / first-round minutes should share one freeze for the meeting.
+     */
+    fun create(
+        profile: ServerProfile,
+        secrets: (profileId: String, slot: SecretSlot) -> String?,
+    ): ProviderBundle {
         // Explicit offline demo only — never the default production path.
         if (profile.demoBackend) return DemoBackend.bundle(shareHost = demoShareHost(profile))
-        val get = { slot: SecretSlot -> { secret(profile.id, slot) } }
+        val get = { slot: SecretSlot -> { secrets(profile.id, slot) } }
         return when (profile.kind) {
             ProfileKind.PRIVATE_CLOUD -> HunyuanBackend.onPrem(profile, get(SecretSlot.TOKEN), spoolDir)
             ProfileKind.PUBLIC_CLOUD -> when (profile.resolvedProvider()) {
@@ -43,8 +52,8 @@ class ProviderFactory(
                 ModelProvider.XCLOUD, ModelProvider.ALIBABA -> HunyuanBackend.cloud(
                     profile = profile,
                     apiKey = {
-                        secret(profile.id, SecretSlot.API_KEY)?.takeIf { it.isNotBlank() }
-                            ?: secret(profile.id, SecretSlot.TOKEN)
+                        secrets(profile.id, SecretSlot.API_KEY)?.takeIf { it.isNotBlank() }
+                            ?: secrets(profile.id, SecretSlot.TOKEN)
                     },
                     asrCreds = TencentAsrCredentials(
                         profile.appId.trim().ifBlank { "0" },
@@ -57,6 +66,12 @@ class ProviderFactory(
                 else -> HunyuanBackend.onPrem(profile, get(SecretSlot.TOKEN), spoolDir)
             }
         }
+    }
+
+    /** Capture vault secrets once so mid-meeting managed updates do not affect this meeting. */
+    fun createFrozen(profile: ServerProfile): ProviderBundle {
+        val snap = SecretSlot.entries.associateWith { slot -> secret(profile.id, slot) }
+        return create(profile) { _, slot -> snap[slot] }
     }
 
     private fun demoShareHost(profile: ServerProfile) = when (profile.kind) {

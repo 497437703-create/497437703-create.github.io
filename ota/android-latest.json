@@ -1,8 +1,8 @@
 {
-  "versionName": "v20261206.005",
-  "versionCode": 61206005,
-  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-qr-cloud-provision.apk",
-  "sha256": "a2a189f2403148bbb7604309417ccc517a6385cdc71189c9e41ffcb563f19a9b",
-  "notes": "AI 会记：默认管理端隧道轮换 affiliate-consultants-viking-exists；出示码页仍无手填。v20261206.005。",
+  "versionName": "v20261207.001",
+  "versionCode": 61207001,
+  "apkUrl": "https://github.com/497437703-create/497437703-create.github.io/releases/download/android-m1-v0.1.0-debug/AI-huiji-m1-debug-minsdk28-zhiqing-ipc-v20261207.001.apk",
+  "sha256": "ea6345b7b3f4cc221cd8319d8bb910b5de3bc82e1ac109f0038e904a65ce1a35",
+  "notes": "AI 会记：联想智擎 Android IPC v1（ZhiqingConfigService / zhiqing_managed）。手机扫码配对保留。v20261207.001。",
   "minSdk": 28
 }

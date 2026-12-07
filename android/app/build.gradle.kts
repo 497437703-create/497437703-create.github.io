@@ -34,8 +34,8 @@ android {
         // versionCode = (year-2020)*10_000_000 + month*100_000 + day*1_000 + serial
         val verYear = 2026
         val verMonth = 12
-        val verDay = 6
-        val verSerial = 5
+        val verDay = 7
+        val verSerial = 1
         versionCode = (verYear - 2020) * 10_000_000 + verMonth * 100_000 + verDay * 1_000 + verSerial
         versionName = "v%04d%02d%02d.%03d".format(verYear, verMonth, verDay, verSerial)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -56,6 +56,13 @@ android {
         buildConfigField("String", "TENCENT_HY_SECRET_ID", "\"${escapeBuildConfig(hyProp("tencent.hy.secretId"))}\"")
         buildConfigField("String", "TENCENT_HY_SECRET_KEY", "\"${escapeBuildConfig(hyProp("tencent.hy.secretKey"))}\"")
         buildConfigField("String", "TENCENT_HY_API_KEY", "\"${escapeBuildConfig(hyProp("tencent.hy.apiKey"))}\"")
+        // 智擎集控 (com.zyd.player) release-cert SHA-256 whitelist — comma-separated, lowercase hex.
+        // Fill at 联调 via local.properties / env; placeholders reject all callers until set.
+        // Test → debug builds; Prod → release builds. Never commit real fingerprints if treated as sensitive ops data.
+        val zhiqingTestCerts = hyProp("zhiqing.cert.sha256.test").ifBlank { "PLACEHOLDER_ZHIQING_TEST_CERT_SHA256" }
+        val zhiqingProdCerts = hyProp("zhiqing.cert.sha256.prod").ifBlank { "PLACEHOLDER_ZHIQING_PROD_CERT_SHA256" }
+        buildConfigField("String", "ZHIQING_CERT_SHA256_TEST", "\"${escapeBuildConfig(zhiqingTestCerts)}\"")
+        buildConfigField("String", "ZHIQING_CERT_SHA256_PROD", "\"${escapeBuildConfig(zhiqingProdCerts)}\"")
     }
 
     buildTypes {
@@ -78,6 +85,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        aidl = true
     }
     testOptions {
         unitTests.isReturnDefaultValues = true

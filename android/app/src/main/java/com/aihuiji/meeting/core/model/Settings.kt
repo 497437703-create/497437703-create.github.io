@@ -235,7 +235,7 @@ data class AppSettings(
     val adminBaseUrl: String = "",
     /** True after a successful phone-pair / QR / Key (or IT mark); empty vault + false → show 手机扫码接入. */
     val provisioned: Boolean = false,
-    /** Audit: `phone_pair` | `qr` | `access_key` | `manual_override`. */
+    /** Audit: `phone_pair` | `qr` | `access_key` | `manual_override` | `zhiqing_managed`. */
     val provisionSource: String = "",
     val profileEtag: String = "",
     /**

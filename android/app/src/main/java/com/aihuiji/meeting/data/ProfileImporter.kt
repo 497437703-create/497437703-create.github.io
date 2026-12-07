@@ -193,6 +193,8 @@ enum class ProvisionSource {
     QR,
     ACCESS_KEY,
     MANUAL_OVERRIDE,
+    /** 联想智擎 managed IPC (`zhiqing_managed`). */
+    ZHIQING_MANAGED,
 }
 
 data class ManualVaultEdit(

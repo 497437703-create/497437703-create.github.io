@@ -111,6 +111,9 @@ class MeetingController(
     val generation: StateFlow<Generation?> = _generation.asStateFlow()
 
     private var bundle: ProviderBundle? = null
+    /** Immutable provider bundle frozen at meeting start (ASR / translate / first-round minutes). */
+    private var meetingFrozenBundle: ProviderBundle? = null
+    private var meetingFrozenProfileId: String? = null
     private var asr: AsrSession? = null
     private var engine: AudioCaptureEngine? = null
     private var jobs = mutableListOf<Job>()
@@ -130,6 +133,13 @@ class MeetingController(
     fun bundleFor(profileId: String): ProviderBundle {
         val profile = settings.value.profiles.firstOrNull { it.id == profileId } ?: settings.value.activeProfile
         return providers.create(profile)
+    }
+
+    /** Prefer the meeting-scoped freeze so mid-meeting 智擎 updates apply only to the next meeting. */
+    private fun bundleForMeeting(profileId: String): ProviderBundle {
+        val frozen = meetingFrozenBundle
+        if (frozen != null && meetingFrozenProfileId == profileId) return frozen
+        return bundleFor(profileId)
     }
 
     /**
@@ -163,7 +173,13 @@ class MeetingController(
         check(_live.value == null) { "A meeting is already running" }
         val id = UUID.randomUUID().toString()
         val dir = repository.dirFor(id)
-        val b = bundleFor(config.profileId).also { bundle = it }
+        val profile = settings.value.profiles.firstOrNull { it.id == config.profileId } ?: settings.value.activeProfile
+        // Freeze profile + secrets for this meeting; new managed config takes effect next meeting.
+        val b = providers.createFrozen(profile).also {
+            bundle = it
+            meetingFrozenBundle = it
+            meetingFrozenProfileId = profile.id
+        }
         val wantsFar = config.mode == MeetingMode.VIDEO && projectionConsent != null
         var record = MeetingRecord(
             id = id,
@@ -388,7 +404,8 @@ class MeetingController(
     private suspend fun generate(id: String, templateId: String, announce: Boolean = false) {
         val rec = repository.get(id) ?: return
         _generation.value = Generation(id, 0f)
-        val b = bundleFor(rec.profileId)
+        // First-round minutes + share use the meeting freeze when still available.
+        val b = bundleForMeeting(rec.profileId)
         try {
             if (rec.state != MeetingState.GENERATING) repository.save(rec.copy(state = MeetingState.GENERATING))
             val summary = b.minutes.generate(MinutesRequest(rec, templateId, rec.primaryLang)) { p ->
@@ -412,6 +429,11 @@ class MeetingController(
             val reason = ProviderErrorText.describe(context, e)
             repository.save(rec.copy(state = MeetingState.FAILED, failureReason = reason))
             _generation.value = Generation(id, 0f, error = reason)
+        } finally {
+            if (meetingFrozenProfileId == rec.profileId) {
+                meetingFrozenBundle = null
+                meetingFrozenProfileId = null
+            }
         }
     }
 
