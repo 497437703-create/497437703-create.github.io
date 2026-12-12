@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Room Designer · Lenovo partner prototype</title>
+  <meta name="description" content="Local prototype of a 5-step meeting-room designer: size the room, place cameras, and view a 3D Lenovo ThinkSmart + Huddly layout.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="bar">
+    <div class="hgrid">
+      <div class="hc1">
+        <a class="hmark" href="#space" aria-label="Room Designer">
+          <svg viewBox="0 0 27 36" width="14" height="18" aria-hidden="true"><rect width="7" height="7"/><rect x="20" width="7" height="7"/><rect y="14" width="27" height="8"/><rect y="29" width="7" height="7"/><rect x="20" y="29" width="7" height="7"/></svg>
+          Room Designer
+        </a>
+        <span class="cobrand" id="cobrand" hidden></span>
+      </div>
+      <div class="hc2">Intelligence</div>
+      <div class="hright"><span class="proto" id="protoNote">Local prototype · 5-step room planner</span></div>
+    </div>
+  </header>
+
+  <nav class="stepper" aria-label="Progress"><ol id="stepper"></ol></nav>
+
+  <main>
+    <section class="step" id="st-space" data-step="space">
+      <div class="wrapx">
+        <div class="stephead">
+          <div class="eyebrow">Step 1 of 5</div>
+          <h1>What kind of space are you equipping?</h1>
+          <p>Pick the closest match. You'll set the exact size and headcount next.</p>
+        </div>
+        <div id="spaces"></div>
+      </div>
+    </section>
+
+    <section class="step" id="st-size" data-step="size" hidden>
+      <div class="wrapx">
+        <div class="stephead">
+          <div class="eyebrow">Step 2 of 5</div>
+          <h1>How big is the room?</h1>
+          <p>Set the size and how many people meet there. Depth is measured from the display wall. The recommendation changes as the room grows.</p>
+        </div>
+        <div class="sizegrid">
+          <div class="panel form">
+            <div class="field">
+              <div class="lbl"><span>Size</span><span class="unit" role="group" aria-label="Units"><button type="button" id="uM" aria-pressed="true">m</button><button type="button" id="uF" aria-pressed="false">ft</button></span></div>
+              <div class="dimrow"><span>Width</span><input id="wNum" type="number" step="0.1" aria-label="Width"><input id="wRange" type="range" min="2" max="15" step="0.1" aria-label="Width slider"></div>
+              <div class="dimrow"><span>Depth</span><input id="lNum" type="number" step="0.1" aria-label="Depth"><input id="lRange" type="range" min="2" max="15" step="0.1" aria-label="Depth slider"></div>
+              <p id="maxNote" class="hint">Up to 15 × 15 m and 40 people. Larger space? Talk to a reseller.</p>
+            </div>
+            <div class="field">
+              <label for="layout">Furniture</label>
+              <select id="layout">
+                <option value="huddle">Huddle table</option>
+                <option value="boardroom">Meeting / boardroom table</option>
+                <option value="ushape">U-shape</option>
+                <option value="classroom">Classroom rows</option>
+                <option value="lecture">All-hands seating</option>
+                <option value="soft">Soft seating / lounge</option>
+              </select>
+            </div>
+            <div class="field">
+              <div class="lbl"><span>People</span><button class="autobtn" type="button" id="autoP" aria-pressed="true">Auto</button></div>
+              <div style="display:flex;gap:14px;align-items:center"><span class="big num" id="pOut"></span><input id="pRange" type="range" min="1" max="40" step="1" aria-label="People"></div>
+              <span class="hint" id="capHint"></span>
+            </div>
+          </div>
+          <div>
+            <div class="preview" id="preview"></div>
+            <div class="result" id="sizeResult"></div>
+          </div>
+        </div>
+        <div class="stepnav"><button class="btn ghost" type="button" data-go="space">Back</button><span class="choice" id="navSize"></span><button class="btn" type="button" data-go="platform">Next: platform</button></div>
+      </div>
+    </section>
+
+    <section class="step" id="st-platform" data-step="platform" hidden>
+      <div class="wrapx">
+        <div class="stephead">
+          <div class="eyebrow">Step 3 of 5</div>
+          <h1>Which meeting platform do you use?</h1>
+          <p>This decides which certified partner bundles fit your room.</p>
+        </div>
+        <div class="cards" id="platforms"></div>
+        <div class="stepnav"><button class="btn ghost" type="button" data-go="size">Back</button><span class="choice" id="navPlatform"></span><button class="btn" type="button" data-go="ecosystem">Next: ecosystem</button></div>
+      </div>
+    </section>
+
+    <section class="step" id="st-ecosystem" data-step="ecosystem" hidden>
+      <div class="wrapx">
+        <div class="stephead">
+          <div class="eyebrow">Step 4 of 5</div>
+          <h1>Choose your ecosystem.</h1>
+          <p id="ecoLede">Certified bundles that fit your room size and platform. The best match is selected.</p>
+        </div>
+        <div class="cards" id="bundles"></div>
+        <details class="unavail" id="unavail"></details>
+        <p class="note">The best match is a starting point. Always check the final design with your reseller.</p>
+        <div class="needs">
+          <span class="eyebrow">The room also needs</span>
+          <label class="toggle"><input type="checkbox" id="wb"><span>Whiteboard sharing<small>Adds a whiteboard camera</small></span></label>
+          <label class="toggle"><input type="checkbox" id="dual"><span>Two displays<small>Barco kits use Hub Pro</small></span></label>
+          <label class="toggle"><input type="checkbox" id="div"><span>Divisible or reconfigurable<small>Treated as a flexible space</small></span></label>
+        </div>
+        <div class="stepnav"><button class="btn ghost" type="button" data-go="platform">Back</button><span class="choice" id="navEco"></span><button class="btn" type="button" data-go="design">See your room in 3D</button></div>
+      </div>
+    </section>
+
+    <section class="step" id="st-design" data-step="design" hidden>
+      <div class="wrapx">
+        <div class="dsum" id="dsum"></div>
+        <div class="dtitle">
+          <div>
+            <div class="eyebrow">Step 5 of 5 · Your design</div>
+            <div id="partnerBadge"></div>
+            <h1 id="sysName" style="margin-top:10px"></h1>
+            <p id="sysWhy"></p>
+          </div>
+          <div class="acts">
+            <button class="btn ghost" type="button" id="editTop">Edit layout</button>
+            <span class="campick">
+              <button class="btn ghost" type="button" id="camBtn" aria-expanded="false" aria-controls="camSel">Change camera ▾</button>
+              <div class="camsel" id="camSel" hidden></div>
+            </span>
+            <button class="btn ghost" type="button" id="pdfTop">Download brief</button>
+          </div>
+        </div>
+        <div class="viewer" id="viewer">
+          <div class="zoomtip" id="zoomTip">Hold Ctrl (⌘ on Mac) and scroll to zoom</div>
+          <div class="planfall" id="planFallback" hidden></div>
+          <canvas id="c3d" aria-label="3D room. Drag to orbit, drag the black squares to resize, tap a person to make them speak."></canvas>
+          <div class="vtools">
+            <div class="editopen">
+              <button class="btn" type="button" id="editLayout">Edit layout</button>
+              <span>Move cameras and furniture, add mounts and accessories</span>
+            </div>
+            <div class="seg" id="views" role="group" aria-label="View">
+              <button type="button" data-v="3d" aria-pressed="true">3D</button>
+              <button type="button" data-v="top" aria-pressed="false">Plan</button>
+              <button type="button" data-v="fit">Fit</button>
+              <button type="button" data-v="cables" aria-pressed="false">Cables</button>
+            </div>
+          </div>
+          <div class="cablekey" id="cableKey" hidden>
+            <b>Cables</b>
+            <span><svg width="34" height="6"><line x1="0" y1="3" x2="34" y2="3" stroke="#2B59D9" stroke-width="3"/></svg>USB</span>
+            <span><svg width="34" height="6"><line x1="0" y1="3" x2="34" y2="3" stroke="#1E5A44" stroke-width="3" stroke-dasharray="7 5"/></svg>Network / PoE</span>
+            <span><svg width="34" height="6"><line x1="0" y1="3" x2="34" y2="3" stroke="#D9412B" stroke-width="3" stroke-dasharray="2 4"/></svg>HDMI</span>
+            <small>The display is shown see-through. Runs follow walls and ceiling. Indicative.</small>
+          </div>
+          <div class="vhint">Drag to orbit · Ctrl + scroll to zoom · drag ■ to resize · tap a person to make them speak</div>
+          <div class="editbar" id="editbar" hidden>
+            <b>Editing layout</b>
+            <button class="btn sm" type="button" id="addCam">+ Add camera</button>
+            <button class="btn sm ghost" type="button" id="resetCustom">Reset layout</button>
+            <button class="btn sm ghost" type="button" id="doneCustom">Use recommended</button>
+            <span id="editMsg">Drag cameras to move them. Near a wall a camera goes on the wall; further in it goes on a ceiling mount.</span>
+          </div>
+        </div>
+        <div class="legend" id="legend"></div>
+
+        <div class="tabs" role="tablist" id="tabs">
+          <button class="tab" type="button" role="tab" data-t="exp" aria-selected="true">Meeting experience</button>
+          <button class="tab" type="button" role="tab" data-t="bom" aria-selected="false">Bill of materials</button>
+          <button class="tab" type="button" role="tab" data-t="wire" aria-selected="false">Wiring diagram</button>
+          <button class="tab" type="button" role="tab" data-t="how" aria-selected="false">How it works</button>
+        </div>
+        <div class="tabpanel" id="tp-exp">
+          <div class="exp">
+            <div>
+              <div class="eyebrow" style="margin-bottom:10px">Live from the camera</div>
+              <div class="screen"><div id="farOverlay"></div></div>
+              <div class="simbar">
+                <button class="btn sm" type="button" id="nextBtn">Next speaker</button>
+              </div>
+            </div>
+            <div>
+              <div class="scores">
+                <div class="score main"><b class="num" id="scoreMain"></b><span id="scoreMainLbl"></span><div class="bar2"><i id="barMain"></i></div></div>
+                <div class="score"><b class="num" id="scoreBase"></b><span>With a single front camera</span><div class="bar2"><i id="barBase"></i></div></div>
+              </div>
+              <p class="expnote" id="spaceNote"></p>
+            </div>
+          </div>
+        </div>
+        <div class="tabpanel" id="tp-bom" hidden>
+          <div class="facts" id="sysFacts"></div>
+          <div class="eyebrow" style="margin-bottom:6px" id="bomBundle"></div>
+          <table class="bom">
+            <thead><tr><th>Brand</th><th>Item</th><th>Role</th><th class="q">Qty</th></tr></thead>
+            <tbody id="bomBody"></tbody>
+          </table>
+          <p class="note" id="bomNote"></p>
+        </div>
+        <div class="tabpanel" id="tp-wire" hidden>
+          <div class="wiring" id="wiring"></div>
+          <p class="note" id="wireNotes"></p>
+        </div>
+        <div class="tabpanel" id="tp-how" hidden><div class="steps" id="steps"></div></div>
+
+        <div class="actions">
+          <button class="btn" type="button" id="pdfBtn">Download design brief</button>
+          <button class="btn ghost" type="button" id="copyBrief">Copy design brief</button>
+          <button class="btn ghost" type="button" id="shareDesign">Copy link</button>
+          <button class="btn ghost" type="button" data-go="space">Design another room</button>
+        </div>
+        <p class="status" id="pdfStatus" role="status"></p>
+      </div>
+
+      <section class="cta">
+        <div class="wrapx">
+          <h2>This is a local planning prototype.</h2>
+          <p>It follows the Huddly Room Designer flow (Lenovo partner) so you can size a room, pick a ThinkSmart bundle, and walk the 3D layout. It does not send quotes or leads.</p>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <p class="disc">Indicative design using public product facts from huddly.com (Lenovo ThinkSmart + Huddly cameras). Seat counts, coverage and wiring are simulations, not specifications. Validate any real install with a certified partner. This page is an independent prototype, not an official Huddly or Lenovo product.</p>
+  <footer class="sitefoot">
+    <span>Room Designer prototype</span>
+    <span>Open with <code>?partner=lenovo#size</code> to start on the size step with Lenovo ranking.</span>
+  </footer>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
